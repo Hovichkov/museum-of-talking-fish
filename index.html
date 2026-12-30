@@ -1,12 +1,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>В музее говорящей рыбы</title>
+<meta name="theme-color" content="#06131d">
+<title>В музее говорящей рыбы</title>
+<link rel="icon" href="assets/icon.png">
 <link rel="stylesheet" href="styles/main.css">
 
-<div id="stage"></div>
+<div id="app"></div>
+<div id="overlay-root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<!-- Phaser is a classic script, not a module: it defines the global `Phaser`.
-     Classic scripts run before module scripts, which are deferred, so main.js
-     can rely on `Phaser` already existing without importing anything. -->
-<script src="vendor/phaser.min.js"></script>
 <script type="module" src="src/main.js"></script>
