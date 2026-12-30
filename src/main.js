@@ -11,25 +11,147 @@ import {
   PAIRS,
   QUESTIONS,
   QUESTION_ORDER,
-  REQUIRED_FOR_FINAL,
   FINAL
-} from './story.js?v=0.2.2';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.2.2';
-import { icon, roomGlyph } from './ui-icons.js?v=0.2.2';
+} from './story.js?v=0.3.0';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.3.0';
+import { icon, roomGlyph } from './ui-icons.js?v=0.3.0';
 
-const SAVE_KEY = 'museum-fish-save-v4';
-const SAVE_VERSION = 4;
-const LEGACY_SAVE_KEY = 'museum-fish-save-v3';
+const SAVE_KEY = 'museum-fish-save-v5';
+const SAVE_VERSION = 5;
+const LEGACY_SAVE_KEYS = ['museum-fish-save-v4', 'museum-fish-save-v3'];
 const OLD_SAVE_KEYS = ['museum-fish-save-v2', 'museum-fish-save-v1'];
-const CORE_MATERIALS = REQUIRED_FOR_FINAL.filter((id) => id !== 'jibi_final');
+const CORE_MATERIALS = ['death', 'news', 'museum', 'coffee', 'robots', 'izec'];
 const CLOSING_GUIDE_LINE =
   'Благодарю вас за посещение музея Говорящей рыбы. Если у вас остались вопросы, я готов продолжить экскурсию';
 
 const KIND_LABELS = {
   exam: 'Осмотр и экспертиза',
   document: 'Документ и показание',
-  speech: 'Свидетельство Джиби'
+  speech: 'Документ, приписываемый Джиби',
+  answer: 'Показание iZec 2'
 };
+
+const DIRECT_POOL = [
+  'robots',
+  'izec',
+  'manager',
+  'cook',
+  'coffee',
+  'butler',
+  'equipment',
+  'computer_access',
+  'death',
+  'news',
+  'jibi_final'
+];
+
+const SUPPORT_RULES = {
+  version_izec: {
+    min: 3,
+    max: 4,
+    pool: DIRECT_POOL,
+    require: [],
+    groups: [
+      {
+        ids: ['robots', 'izec', 'manager', 'cook'],
+        minCount: 1,
+        message: 'Для версии с iZec 2 нужен хотя бы один материал о мотиве: интервью о роботах, старая программа, распорядитель дома или отключённый повар.'
+      },
+      {
+        ids: ['coffee', 'butler', 'equipment', 'computer_access'],
+        minCount: 1,
+        message: 'Нужен хотя бы один материал о доступе: кофе, дворецкий, аппаратура или доступ к компьютеру.'
+      },
+      {
+        ids: ['coffee', 'death', 'news', 'equipment', 'computer_access', 'jibi_final'],
+        minCount: 1,
+        message: 'Нужен хотя бы один материал об обстоятельствах: кофе, смерть, газета, аппаратура, доступ к компьютеру или документ.'
+      }
+    ],
+    okSummary:
+      'Каждый выбранный материал поддерживает версию: есть мотив, доступ и обстоятельства. Вывод об убийце не зависит от доверия к документу, приписываемому Джиби; способ отравления остаётся реконструкцией.'
+  },
+  version_izec_history: {
+    min: 3,
+    max: 4,
+    pool: [...DIRECT_POOL, 'gaps'],
+    require: [],
+    groups: [
+      {
+        ids: ['robots', 'izec', 'manager', 'cook'],
+        minCount: 1,
+        message: 'Для версии с iZec 2 нужен хотя бы один материал о мотиве: интервью о роботах, старая программа, распорядитель дома или отключённый повар.'
+      },
+      {
+        ids: ['coffee', 'butler', 'equipment', 'computer_access'],
+        minCount: 1,
+        message: 'Нужен хотя бы один материал о доступе: кофе, дворецкий, аппаратура или доступ к компьютеру.'
+      },
+      {
+        ids: ['coffee', 'death', 'news', 'equipment', 'computer_access', 'jibi_final'],
+        minCount: 1,
+        message: 'Нужен хотя бы один материал об обстоятельствах: кофе, смерть, газета, аппаратура, доступ к компьютеру или документ.'
+      },
+      {
+        ids: ['computer_access', 'jibi_final', 'gaps'],
+        minCount: 1,
+        message: 'Для полной версии нужен хотя бы один материал об истории: доступ к компьютеру, документ, приписываемый Джиби, или пропуски в нём.'
+      }
+    ],
+    okSummary:
+      'Каждый выбранный материал поддерживает версию: мотив, доступ, обстоятельства и работа с историей. Вмешательство в документ показано как доступ и правка, а не как доказанное полное авторство.'
+  },
+  version_robot_help: {
+    min: 3,
+    max: 4,
+    pool: ['jibi_final', 'robots', 'izec', 'equipment'],
+    require: ['jibi_final'],
+    requireMessage: 'Без документа, приписываемого Джиби, версия о помощи рыбе не опирается на её решение.',
+    groups: [
+      {
+        ids: ['robots', 'izec', 'equipment'],
+        minCount: 2,
+        message: 'Для версии с участием робота нужны документ, приписываемый Джиби, и ещё два материала о роботе, его роли или аппаратуре.'
+      }
+    ],
+    okSummary: 'Каждый выбранный материал поддерживает версию, и она не выдаёт предположение за доказанный факт.'
+  },
+  version_dzhbi: {
+    min: 2,
+    max: 4,
+    pool: ['jibi_final', 'passage', 'tox', 'death'],
+    require: ['jibi_final'],
+    requireMessage: 'Без документа, приписываемого Джиби, версия не опирается на приписанное ей решение.',
+    groups: [
+      {
+        ids: ['passage', 'tox'],
+        minCount: 1,
+        message: 'Для этой версии нужны документ, приписываемый Джиби, и хотя бы один материал о возможном пути: тоннель в океан или яд не из домашних аквариумов.'
+      }
+    ],
+    okSummary: 'Каждый выбранный материал поддерживает версию, и она не выдаёт предположение за доказанный факт.'
+  },
+  version_unknown: {
+    min: 2,
+    max: 4,
+    pool: ['jibi_final', 'passage', 'tox', 'sleeves', 'equipment', 'izec', 'robots'],
+    require: ['jibi_final'],
+    requireMessage: 'Без документа, приписываемого Джиби, в версии не остаётся решения, которое она объясняет.',
+    groups: [
+      {
+        ids: ['passage', 'tox', 'sleeves', 'equipment', 'izec', 'robots'],
+        minCount: 1,
+        message: 'Для этой версии нужен хотя бы один материал, который оставляет способ или исполнителя неопределённым: тоннель, яд, солёная вода, аппаратура или роль робота.'
+      }
+    ],
+    okSummary: 'Каждый выбранный материал поддерживает версию, и она не выдаёт предположение за доказанный факт.'
+  }
+};
+
+function supportLimits(versionId) {
+  const rule = SUPPORT_RULES[versionId];
+  return rule ? { min: rule.min, max: rule.max } : { min: 2, max: 4 };
+}
 
 function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => {
@@ -57,7 +179,7 @@ function freshFinal() {
 }
 
 function defaultDiscoveries() {
-  return { dates: false, deathLink: false, professorView: false };
+  return { dates: false, deathLink: false, historyDoubt: false, powerShift: false };
 }
 
 function defaultState() {
@@ -105,18 +227,41 @@ function computeDiscoveries(source) {
       (solved.has('salt-water') && Boolean(asked.q_sleeves)) ||
       solved.has('ocean-poison') ||
       (solved.has('who-broke') && Boolean(asked.q_equipment)),
-    professorView: ['four-fish', 'four-fish-habits', 'pity-to-death'].some((key) => solved.has(key))
+    historyDoubt:
+      (solved.has('access-document') && Boolean(asked.q_textprep)) ||
+      (solved.has('access-gaps') && Boolean(asked.q_files)),
+    powerShift: ['cook-manager', 'butler-manager', 'robots-manager'].some((key) => solved.has(key))
   };
 }
 
-function normalizeState(raw) {
+function migrateLegacyEvidence(list) {
+  const ids = Array.isArray(list) ? list.filter((id) => Boolean(EVIDENCE[id])) : [];
+  const next = new Set(ids);
+  if (next.has('news')) {
+    next.add('computer_access');
+    next.add('coffee');
+  }
+  if (next.has('izec')) next.add('butler');
+  if (next.has('jibi_final')) next.add('gaps');
+  return Array.from(next);
+}
+
+function mapLegacyVersionId(versionId) {
+  if (versionId === 'version_alone') return 'version_dzhbi';
+  if (versionId === 'version_robot') return 'version_robot_help';
+  return FINAL.versions.some((version) => version.id === versionId) ? versionId : null;
+}
+
+function normalizeState(raw, options = {}) {
   if (!raw || !raw.started) return null;
+  const legacy = Boolean(options.legacy);
   const base = defaultState();
   base.started = true;
   base.room = ROOMS[raw.room] ? raw.room : 'hall';
-  base.evidence = Array.isArray(raw.evidence)
-    ? Array.from(new Set(raw.evidence.filter((id) => Boolean(EVIDENCE[id]))))
-    : [];
+  const rawEvidence = Array.isArray(raw.evidence) ? raw.evidence : [];
+  base.evidence = legacy
+    ? migrateLegacyEvidence(rawEvidence)
+    : Array.from(new Set(rawEvidence.filter((id) => Boolean(EVIDENCE[id]))));
 
   base.inspected = {};
   if (raw.inspected && typeof raw.inspected === 'object') {
@@ -139,6 +284,9 @@ function normalizeState(raw) {
   const rf = raw.final && typeof raw.final === 'object' ? raw.final : {};
   const solved = Boolean(rf.solved);
   const rawStep = [1, 2, 3, 4].includes(rf.step) ? rf.step : 1;
+  const versionId = legacy ? mapLegacyVersionId(rf.versionId) : FINAL.versions.some((version) => version.id === rf.versionId)
+    ? rf.versionId
+    : null;
   base.final = {
     step: solved ? 4 : Math.min(rawStep, 3),
     established: Array.isArray(rf.established)
@@ -148,21 +296,17 @@ function normalizeState(raw) {
       rf.establishedFeedback && typeof rf.establishedFeedback === 'object'
         ? rf.establishedFeedback
         : null,
-    versionId: FINAL.versions.some((version) => version.id === rf.versionId)
-      ? rf.versionId
-      : null,
+    versionId,
     support: Array.isArray(rf.support)
-      ? Array.from(new Set(rf.support.filter((id) => base.evidence.includes(id)))).slice(0, 3)
+      ? Array.from(new Set(rf.support.filter((id) => base.evidence.includes(id)))).slice(0, 4)
       : [],
     supportFeedback:
       rf.supportFeedback && typeof rf.supportFeedback === 'object' ? rf.supportFeedback : null,
-    gate: Boolean(rf.gate) && !solved,
+    gate: legacy ? false : Boolean(rf.gate) && !solved,
     solved
   };
 
-  base.discoveries = solved
-    ? { dates: true, deathLink: true, professorView: true }
-    : computeDiscoveries(base);
+  base.discoveries = computeDiscoveries(base);
   base.createdAt = Number(raw.createdAt) || Date.now();
   base.updatedAt = Number(raw.updatedAt) || Date.now();
   return base;
@@ -181,15 +325,19 @@ function loadCurrentState() {
 }
 
 function loadLegacyState() {
-  try {
-    const rawText = localStorage.getItem(LEGACY_SAVE_KEY);
-    if (!rawText) return null;
-    const raw = JSON.parse(rawText);
-    if (!raw || raw.version !== 3) return null;
-    return normalizeState(raw);
-  } catch (error) {
-    return null;
+  for (const key of LEGACY_SAVE_KEYS) {
+    try {
+      const rawText = localStorage.getItem(key);
+      if (!rawText) continue;
+      const raw = JSON.parse(rawText);
+      if (!raw || raw.version !== 4 && raw.version !== 3) continue;
+      const normalized = normalizeState(raw, { legacy: true });
+      if (normalized) return { state: normalized, version: raw.version };
+    } catch (error) {
+      // Пробуем следующее старое сохранение.
+    }
   }
+  return null;
 }
 
 function saveState() {
@@ -215,35 +363,50 @@ function addEvidence(id) {
   return 'new';
 }
 
-function requiredReady() {
-  return REQUIRED_FOR_FINAL.every((id) => state.evidence.includes(id));
+function evidenceList(value) {
+  if (Array.isArray(value)) return value.filter((id) => Boolean(EVIDENCE[id]));
+  return value && EVIDENCE[value] ? [value] : [];
+}
+
+function addEvidenceSet(value) {
+  const results = {};
+  evidenceList(value).forEach((id) => {
+    results[id] = addEvidence(id);
+  });
+  return results;
+}
+
+function baseDiscoveriesReady() {
+  const discoveries = state.discoveries || defaultDiscoveries();
+  return Boolean(discoveries.dates && discoveries.deathLink);
+}
+
+function versionGatesReady(versionId) {
+  if (!baseDiscoveriesReady()) return false;
+  const discoveries = state.discoveries || defaultDiscoveries();
+  if (versionId === 'version_izec_history') {
+    return Boolean(discoveries.historyDoubt && discoveries.powerShift);
+  }
+  return true;
 }
 
 function draftReady() {
   return CORE_MATERIALS.every((id) => state.evidence.includes(id));
 }
 
-function discoveriesComplete() {
-  const discoveries = state.discoveries || defaultDiscoveries();
-  return Boolean(discoveries.dates && discoveries.deathLink && discoveries.professorView);
-}
-
 function completionReady() {
-  return requiredReady() && discoveriesComplete();
+  return draftReady() && versionGatesReady(state.final.versionId);
 }
 
 function syncDiscoveries() {
   const before = state.discoveries || defaultDiscoveries();
-  if (state.final.solved) {
-    state.discoveries = { dates: true, deathLink: true, professorView: true };
-    return [];
-  }
   const next = computeDiscoveries(state);
   state.discoveries = next;
   const newly = [];
   if (!before.dates && next.dates) newly.push('dates');
   if (!before.deathLink && next.deathLink) newly.push('deathLink');
-  if (!before.professorView && next.professorView) newly.push('professorView');
+  if (!before.historyDoubt && next.historyDoubt) newly.push('historyDoubt');
+  if (!before.powerShift && next.powerShift) newly.push('powerShift');
   return newly;
 }
 
@@ -251,11 +414,13 @@ function discoveryToast(newly) {
   if (!newly || newly.length === 0) return '';
   switch (newly[0]) {
     case 'dates':
-      return 'Открытие: вы сверили даты исчезновения Джиби и услышали объяснение iZec 2.';
+      return 'Открытие: даты исчезновения Джиби сверены, и iZec 2 объяснил сообщение газеты.';
     case 'deathLink':
-      return 'Открытие: обстоятельства смерти связываются с возможным проходом или ролью iZec 2.';
-    case 'professorView':
-      return 'Открытие: внешняя история привязанности разошлась со взглядом Джиби.';
+      return 'Открытие: обстоятельства смерти связываются с возможным путём яда или ролью iZec 2.';
+    case 'historyDoubt':
+      return 'Открытие: документ, приписываемый Джиби, не независим от iZec 2 — доступ и пропуски позволяют спросить о правке.';
+    case 'powerShift':
+      return 'Открытие: iZec 2 распоряжается обслуживанием дома; прежняя роль дворецкого изменилась.';
     default:
       return 'Новое открытие сохранено в блокноте.';
   }
@@ -303,7 +468,8 @@ function progressKey() {
     Object.keys(state.inspected).length,
     discoveries.dates ? 1 : 0,
     discoveries.deathLink ? 1 : 0,
-    discoveries.professorView ? 1 : 0
+    discoveries.historyDoubt ? 1 : 0,
+    discoveries.powerShift ? 1 : 0
   ].join(':');
 }
 
@@ -311,42 +477,21 @@ function getHint() {
   const discoveries = state.discoveries || defaultDiscoveries();
   const missingCore = CORE_MATERIALS.some((id) => !hasEvidence(id));
   const missingHall = ['tox', 'museum', 'news', 'izec'].some((id) => !hasEvidence(id));
-  const missingBedroom = ['death', 'sleeves', 'robots'].some((id) => !hasEvidence(id));
-  const missingDining = !hasEvidence('habits');
-  const missingOffice = ['passage', 'equipment'].some((id) => !hasEvidence(id));
+  const missingBedroom = ['death', 'robots'].some((id) => !hasEvidence(id));
 
   if (missingCore) {
     if (missingHall) {
       return {
         direction: 'В холле официальная версия музея соседствует с газетной заметкой и стендом о роботе. Сравните не только даты, но и то, кто говорит.',
-        specific: 'Осмотрите в холле справку о Джиби, заметку Miami Herald и стенд iZec 2. В столовой — «Сохранённую сервировку», в спальне — «Обстоятельства смерти», «Пижаму» и «Видеоинтервью».'
-      };
-    }
-    if (missingDining) {
-      return {
-        direction: 'Столовая говорит не только о вкусах профессора: кто сидел рядом с ним за столом и что он ел?',
-        specific: 'Осмотрите «Сохранённую сервировку» в столовой.'
+        specific: 'Осмотрите в холле справку о Джиби, заметку Miami Herald и стенд iZec 2. В спальне — «Обстоятельства смерти» и «Видеоинтервью Юлиуса МакГраджа».'
       };
     }
     if (missingBedroom) {
       return {
-        direction: 'В спальне есть предметы, которые говорят о теле, одежде и характере профессора. Один из них — запись человека, знавшего его лично.',
-        specific: 'Осмотрите в спальне «Пижаму профессора», «Обстоятельства смерти» и «Видеоинтервью Юлиуса МакГраджа».'
+        direction: 'В спальне есть предметы, которые говорят о теле и характере профессора. Один из них — запись человека, знавшего его лично.',
+        specific: 'Осмотрите в спальне «Обстоятельства смерти» и «Видеоинтервью Юлиуса МакГраджа».'
       };
     }
-    if (missingOffice) {
-      return {
-        direction: 'В кабинете пустой аквариум и мёртвая аппаратура всё ещё говорят. Один предмет указывает на путь, другой — на то, что кто-то хотел скрыть.',
-        specific: 'Осмотрите в кабинете «Опустевший аквариум» и «Уничтоженную аппаратуру».'
-      };
-    }
-  }
-
-  if (!hasEvidence('jibi_final')) {
-    return {
-      direction: 'В кабинете сохранился не только пустой аквариум: на полке — восстановленный документ. Его последняя часть меняет смысл предыдущих записей.',
-      specific: 'Осмотрите предмет «Документ» в кабинете. Без последней записи Джиби реконструкция останется черновиком.'
-    };
   }
 
   if (!discoveries.dates) {
@@ -362,35 +507,30 @@ function getHint() {
   if (!discoveries.deathLink) {
     const saltPair = state.solvedPairs.includes('salt-water');
     const brokePair = state.solvedPairs.includes('who-broke');
-    let specific = 'Сопоставьте солёную воду с проходом, яд — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме. Достаточно одной связи.';
-    if (saltPair && !state.asked.q_sleeves) {
+    let specific = 'Сопоставьте яд с проходом в океан, солёную воду — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме. Достаточно одной связи.';
+    if (state.solvedPairs.includes('ocean-poison')) {
+      specific = 'Вывод о яде и океане уже сохранён в блокноте: обстоятельства смерти связаны с океаном.';
+    } else if (saltPair && !state.asked.q_sleeves) {
       specific = 'Спросите iZec 2, где в доме мог намокнуть рукав: солёная вода и проход уже связаны.';
     } else if (brokePair && !state.asked.q_equipment) {
       specific = 'Спросите iZec 2, что ему известно об уничтожении аппаратуры: она и его роль в доме уже связаны.';
     }
     return {
-      direction: 'Обстоятельства смерти пока не соединены с возможным путём или участником событий.',
+      direction: 'Обстоятельства смерти пока не соединены с возможным путём яда или участником событий.',
       specific
-    };
-  }
-
-  if (!discoveries.professorView) {
-    return {
-      direction: 'Внешняя история привязанности профессора к Джиби ещё не сверена с тем, как её видит сама Джиби.',
-      specific: 'Сопоставьте последнюю запись Джиби с музейной справкой, обедом профессора или более ранним свидетельством.'
     };
   }
 
   if (!state.final.solved) {
     return {
       direction: 'Основные материалы собраны, ключевые расхождения проверены. Можно переходить к реконструкции.',
-      specific: 'В блокноте нажмите «Восстановить картину»: отделите установленное, выберите версию и укажите её опору.'
+      specific: 'В блокноте нажмите «Открыть реконструкцию»: отделите установленное, выберите версию и укажите её опору.'
     };
   }
 
   return {
-    direction: 'Реконструкция завершена. Можно перечитать её в блокноте или продолжить осмотр музея.',
-    specific: 'В блокноте откройте вкладку «Материалы» и нажмите «Открыть реконструкцию».'
+    direction: 'Реконструкция завершена. Можно перечитать её, пересмотреть вывод или продолжить осмотр музея.',
+    specific: 'В блокноте откройте вкладку «Материалы» и нажмите «Открыть реконструкцию» или «Пересмотреть реконструкцию».'
   };
 }
 
@@ -418,7 +558,7 @@ function startMarkup() {
     ? '<button class="btn btn-secondary btn-block" data-action="confirm-new-game">Начать заново</button>'
     : '';
   const lead = solved
-    ? 'Вы уже завершили реконструкцию. Можно вернуться в музей, перечитать выводы или начать расследование заново.'
+    ? 'Вы уже завершили реконструкцию. Можно вернуться в музей, перечитать или пересмотреть выводы, начать расследование заново.'
     : 'Дом-музей на берегу Атлантики. Профессор мёртв, его говорящая рыба исчезла, а вежливый робот-экскурсовод отвечает только на заданные вопросы.';
   const notice = ui.notice
     ? `<div class="update-note" role="note"><strong>${esc(ui.notice.title)}</strong><span>${esc(ui.notice.text)}</span></div>`
@@ -478,12 +618,14 @@ function gameMarkup() {
 
     <main class="room-view" id="room-view">
       <section class="room-art-wrap" aria-label="${esc(room.name)}: ${esc(room.subtitle)}">
-        ${roomArt(room.id)}
+        <div class="room-art-frame">
+          ${roomArt(room.id)}
+          <div class="hotspots">${items}</div>
+        </div>
         <div class="art-caption">
           <span class="art-caption-index">Комната ${roomNumber} из ${ROOM_ORDER.length}</span>
           <span class="art-caption-title">${esc(room.subtitle)}</span>
         </div>
-        <div class="hotspots">${items}</div>
       </section>
 
       <section class="guide-card" aria-label="Комментарий экскурсовода">
@@ -537,7 +679,7 @@ function sheetFrame({ kicker, title, body, footer = '', ariaLabel = '' }) {
 function speechMarkup(speech) {
   const parts = Array.isArray(speech.parts)
     ? speech.parts
-    : [{ title: 'Свидетельство Джиби', text: speech.text || '' }];
+    : [{ title: 'Документ, приписываемый Джиби', text: speech.text || '' }];
   const blocks = parts
     .map(
       (part, index) => `<div class="speech-block ${index > 0 ? 'speech-part' : ''}">
@@ -573,6 +715,17 @@ function rewardMarkup(evidence, result) {
   </div>`;
 }
 
+function rewardsMarkup(ids, results) {
+  return ids
+    .map((id) => {
+      const evidence = EVIDENCE[id];
+      if (!evidence) return '';
+      const result = results && results[id] ? results[id] : 'already';
+      return rewardMarkup(evidence, result);
+    })
+    .join('');
+}
+
 /* ------------------------------------------------------------------ */
 /* Панель предмета                                                     */
 /* ------------------------------------------------------------------ */
@@ -580,12 +733,12 @@ function rewardMarkup(evidence, result) {
 function itemMarkup(sheet) {
   const item = ITEMS[sheet.itemId];
   if (!item) return '';
-  const evidence = item.evidence ? EVIDENCE[item.evidence] : null;
+  const evIds = evidenceList(item.evidence);
   let extra = '';
   if (item.speech) extra += speechMarkup(item.speech);
   if (item.extended) extra += extendedMarkup(item.extended);
-  if (evidence) {
-    extra += rewardMarkup(evidence, sheet.evResult);
+  if (evIds.length > 0) {
+    extra += rewardsMarkup(evIds, sheet.evResults);
   } else {
     extra += '<p class="item-source-note">Вы запоминаете эту деталь. Отдельного материала в блокноте она не образует.</p>';
   }
@@ -661,8 +814,8 @@ function askListMarkup() {
 function askAnswerMarkup(sheet) {
   const question = QUESTIONS[sheet.questionId];
   if (!question) return askListMarkup();
-  const evidence = question.evidence ? EVIDENCE[question.evidence] : null;
-  const reward = rewardMarkup(evidence, sheet.evResult);
+  const evIds = evidenceList(question.evidence);
+  const reward = rewardsMarkup(evIds, sheet.evResults);
   const paragraphs = question.answer.map((line) => `<p>${esc(line)}</p>`).join('');
   const body = `<div class="answer-top">
       <button class="answer-back" data-action="ask-back">${icon('chevron-left', 16)} К вопросам</button>
@@ -699,7 +852,7 @@ function finalCtaMarkup() {
       <div class="final-cta-icon">${icon('scale', 24)}</div>
       <div class="final-cta-main">
         <p class="final-cta-title">Реконструкция завершена</p>
-        <p class="final-cta-text">Вы можете перечитать выводы или продолжить осмотр музея.</p>
+        <p class="final-cta-text">Вы можете перечитать выводы, пересмотреть их или продолжить осмотр музея.</p>
         <button class="btn btn-secondary btn-small" data-action="open-final">Открыть реконструкцию</button>
       </div>
     </div>`;
@@ -911,7 +1064,7 @@ function helpMarkup() {
     'Нажимайте на подписанные предметы в комнатах. Каждый осмотренный предмет добавляет материал в блокнот и показывает свой источник.',
     'В блокноте выбирайте два материала и нажимайте «Сопоставить». Значимая связь сохраняется во вкладке «Выводы» и может открыть уточняющий вопрос.',
     'В разделе «Спросить iZec» задавайте открытые вопросы. iZec 2 отвечает только в пределах вопроса и не заменяет экспертизу.',
-    'Когда собраны решающие материалы, в блокноте появляется реконструкция. Сначала отметьте установленное, затем выберите версию и материалы, которые её поддерживают.'
+    'Когда собраны основные материалы, в блокноте появляется реконструкция. Сначала отметьте установленное, затем выберите версию и материалы, которые её поддерживают. Завершённую реконструкцию можно пересмотреть.'
   ];
   const body = `<div class="help-list">${steps
     .map((text, index) => `<div class="help-step"><div class="help-num">${index + 1}</div><p class="help-text">${esc(text)}</p></div>`)
@@ -989,11 +1142,13 @@ function evaluateEstablished(selectedIds) {
 
 function evaluateSupport(versionId, selectedIds) {
   const version = FINAL.versions.find((entry) => entry.id === versionId);
-  if (!version) {
+  const rule = SUPPORT_RULES[versionId];
+  if (!version || !rule) {
     return { ok: false, summary: 'Версия не выбрана.', items: [] };
   }
   const supports = new Set(version.supports);
-  const inner = selectedIds.filter((id) => id !== 'jibi_final');
+  const selectedSet = new Set(selectedIds);
+  const count = selectedIds.length;
   const items = selectedIds.map((id) => {
     const evidence = EVIDENCE[id];
     const ok = supports.has(id);
@@ -1004,45 +1159,32 @@ function evaluateSupport(versionId, selectedIds) {
         : 'Материал не относится к опоре выбранной версии.';
     return { id, ok, text: evidence ? evidence.title : 'Материал', note };
   });
-  const hasFinal = selectedIds.includes('jibi_final');
   const allSupported = items.every((item) => item.ok);
-
-  let innerOk = false;
-  let ruleSummary = '';
-  if (versionId === 'version_alone') {
-    innerOk = inner.length >= 1 && inner.every((id) => id === 'passage' || id === 'tox');
-    ruleSummary = inner.length === 0
-      ? 'Этой версии нужен хотя бы один материал о возможном пути яда: тоннель или токсикология. Одна запись Джиби говорит только о намерении.'
-      : 'В опору этой версии входят запись Джиби и материалы о возможном пути яда: тоннель или токсикология. Уберите лишний материал.';
-  } else if (versionId === 'version_robot') {
-    innerOk =
-      inner.length >= 2 &&
-      inner.every((id) => id === 'robots' || id === 'izec' || id === 'equipment');
-    ruleSummary = inner.length < 2
-      ? 'Для версии с участием робота двух материалов недостаточно: нужны запись Джиби и ещё два материала о роботе, его доступе или аппаратуре.'
-      : 'В опору версии с участием робота входят запись Джиби и два материала из трёх: интервью о роботах, роль iZec 2 или уничтоженная аппаратура.';
-  } else {
-    innerOk =
-      inner.length >= 1 &&
-      inner.every((id) => ['passage', 'tox', 'sleeves', 'equipment', 'izec', 'robots'].includes(id));
-    ruleSummary = inner.length === 0
-      ? 'Для этой версии нужен хотя бы один материал, который оставляет способ или исполнителя неопределённым: тоннель, яд, солёная вода, аппаратура или роль робота.'
-      : 'В опору этой версии входят запись Джиби и материалы, которые оставляют способ или исполнителя неопределённым: тоннель, яд, солёная вода, аппаратура или роль робота.';
-  }
-  const ruleOk = hasFinal && innerOk;
+  const countOk = count >= rule.min && count <= rule.max;
+  const missingRequired = (rule.require || []).filter((id) => !selectedSet.has(id));
+  const groupsOk = rule.groups.every((group) => {
+    const picked = group.ids.filter((id) => selectedSet.has(id)).length;
+    return picked >= group.minCount;
+  });
+  const ok = allSupported && countOk && missingRequired.length === 0 && groupsOk;
 
   let summary = '';
-  if (!hasFinal) {
-    summary = 'Без последней записи Джиби версия не опирается на её решение.';
-    if (!allSupported) summary += ' Кроме того, не все выбранные материалы входят в её опору.';
+  if (ok) {
+    summary = rule.okSummary;
   } else if (!allSupported) {
     summary = 'Не все выбранные материалы работают на эту версию. Проверьте пометки ниже: материалы, не входящие в опору, можно заменить.';
-  } else if (!ruleOk) {
-    summary = ruleSummary;
+  } else if (!countOk) {
+    summary = count < rule.min
+      ? `Для этой версии нужно не меньше ${rule.min} материалов: выберите ещё ${rule.min - count}.`
+      : `Для этой версии можно выбрать не больше ${rule.max} материалов: снимите лишние.`;
+  } else if (missingRequired.length > 0) {
+    summary = rule.requireMessage || 'В опоре не хватает обязательного материала.';
   } else {
-    summary = 'Каждый выбранный материал поддерживает версию, и она не выдаёт предположение за доказанный факт.';
+    const failed = rule.groups.find(
+      (group) => group.ids.filter((id) => selectedSet.has(id)).length < group.minCount
+    );
+    summary = failed ? failed.message : 'Не хватает материала для опоры выбранной версии.';
   }
-  const ok = hasFinal && allSupported && ruleOk;
   return { ok, summary, items };
 }
 
@@ -1085,7 +1227,7 @@ function finalVersionMarkup(final) {
   return `<div class="final-panel">
     <p class="final-panel-kicker">Шаг 2 из 3</p>
     <h3 class="final-panel-title">Какую версию вы считаете наиболее обоснованной?</h3>
-    <p class="final-panel-text">Ни одна из версий не является доказанным приговором. Выберите ту, которая лучше всего объясняет материалы; на следующем шаге вы укажете, на что она опирается.</p>
+    <p class="final-panel-text">Ни одна из версий не является доказанным приговором. Выберите ту, которая лучше всего объясняет собранные материалы; на следующем шаге вы укажете её опору. Более полная версия требует дополнительных исследований.</p>
     <div class="choice-list">${cards}</div>
     <div class="order-actions">
       <button class="btn btn-primary btn-block" data-action="check-version" ${final.versionId ? '' : 'disabled'}>Продолжить к опоре</button>
@@ -1095,6 +1237,7 @@ function finalVersionMarkup(final) {
 
 function finalSupportMarkup(final) {
   const version = FINAL.versions.find((entry) => entry.id === final.versionId);
+  const limits = supportLimits(final.versionId);
   const cards = state.evidence
     .map((id) => {
       const evidence = EVIDENCE[id];
@@ -1121,7 +1264,7 @@ function finalSupportMarkup(final) {
     <p class="final-panel-kicker">Шаг 3 из 3</p>
     <h3 class="final-panel-title">На что опирается ваша версия?</h3>
     ${version ? `<div class="final-choice-summary"><span>Ваша версия</span><strong>${esc(version.title)}</strong></div>` : ''}
-    <p class="final-panel-text">Выберите два или три материала, которые поддерживают именно эту версию. Не все подходящие материалы обязательны; важно, чтобы каждый выбранный работал на версию, а не просто описывал обстановку.</p>
+    <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов, которые поддерживают именно эту версию. Не все подходящие материалы обязательны; важно, чтобы каждый выбранный работал на версию, а не просто описывал обстановку.</p>
     <div class="support-list">${cards}</div>
     ${feedback}
   </div>`;
@@ -1130,16 +1273,7 @@ function finalSupportMarkup(final) {
 function missingGates() {
   const missing = [];
   const discoveries = state.discoveries || defaultDiscoveries();
-
-  if (!hasEvidence('jibi_final')) {
-    missing.push({
-      id: 'jibi',
-      text: 'Не хватает последней записи Джиби. В кабинете на полке — восстановленный документ: его последняя часть меняет смысл предыдущих.',
-      action: 'gate-inspect',
-      item: 'office_doc',
-      button: 'Открыть документ'
-    });
-  }
+  const versionId = state.final.versionId;
 
   if (!discoveries.dates) {
     if (!state.solvedPairs.includes('time-gap')) {
@@ -1182,20 +1316,67 @@ function missingGates() {
     } else {
       missing.push({
         id: 'deathLink',
-        text: 'Обстоятельства смерти пока не связаны в одну картину. Сопоставьте солёную воду с проходом, яд — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме.',
+        text: 'Обстоятельства смерти пока не связаны в одну картину. Сопоставьте яд с проходом в океан, солёную воду — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме.',
         action: 'gate-notebook',
         button: 'К материалам'
       });
     }
   }
 
-  if (!discoveries.professorView) {
-    missing.push({
-      id: 'professorView',
-      text: 'Внешняя история привязанности ещё не сверена со словами самой Джиби. Сопоставьте её последнюю запись с музейной справкой, обедом профессора или более ранним свидетельством.',
-      action: 'gate-notebook',
-      button: 'К материалам'
-    });
+  if (versionId === 'version_izec_history') {
+    if (!discoveries.historyDoubt) {
+      if (!hasEvidence('jibi_final') && !hasEvidence('gaps')) {
+        missing.push({
+          id: 'historyDoubt',
+          text: 'Для полной версии нужен документ, приписываемый Джиби: его текст и пропуски — в кабинете.',
+          action: 'gate-inspect',
+          item: 'office_doc',
+          button: 'Открыть документ'
+        });
+      } else if (state.solvedPairs.includes('access-document') && !state.asked.q_textprep) {
+        missing.push({
+          id: 'historyDoubt',
+          text: 'Доступ к компьютеру и документ уже связаны. Спросите iZec 2, кто подготовил текст, который показывает музей.',
+          action: 'gate-ask',
+          question: 'q_textprep',
+          button: 'Спросить iZec 2'
+        });
+      } else if (state.solvedPairs.includes('access-gaps') && !state.asked.q_files) {
+        missing.push({
+          id: 'historyDoubt',
+          text: 'Доступ к компьютеру и пропуски в документе уже связаны. Спросите iZec 2, мог ли он изменять файлы профессора.',
+          action: 'gate-ask',
+          question: 'q_files',
+          button: 'Спросить iZec 2'
+        });
+      } else {
+        missing.push({
+          id: 'historyDoubt',
+          text: 'Документ, приписываемый Джиби, восстановлен с компьютера профессора. Сопоставьте доступ к компьютеру с документом или пропусками в нём.',
+          action: 'gate-notebook',
+          button: 'К материалам'
+        });
+      }
+    }
+
+    if (!discoveries.powerShift) {
+      if (!hasEvidence('manager') && isQuestionUnlocked(QUESTIONS.q_decisions) && !state.asked.q_decisions) {
+        missing.push({
+          id: 'powerShift',
+          text: 'Спросите iZec 2, кто теперь принимает решения в доме: это покажет, как изменилась его роль.',
+          action: 'gate-ask',
+          question: 'q_decisions',
+          button: 'Спросить iZec 2'
+        });
+      } else {
+        missing.push({
+          id: 'powerShift',
+          text: 'Сопоставьте прежнюю роль дворецкого, отключённого повара или историю роботов с тем, кто теперь распоряжается домом.',
+          action: 'gate-notebook',
+          button: 'К материалам'
+        });
+      }
+    }
   }
 
   return missing;
@@ -1218,10 +1399,12 @@ function draftBannerMarkup() {
 
 function finalGateMarkup(final) {
   const missing = missingGates();
+  const limits = supportLimits(final.versionId);
   const supportReady =
     final.step === 3 &&
-    final.support.length >= 2 &&
     final.versionId &&
+    final.support.length >= limits.min &&
+    final.support.length <= limits.max &&
     evaluateSupport(final.versionId, final.support).ok;
 
   if (missing.length === 0) {
@@ -1230,7 +1413,7 @@ function finalGateMarkup(final) {
       <h3 class="final-panel-title">${supportReady ? 'Можно завершить реконструкцию' : 'Ключевые открытия сделаны'}</h3>
       <p class="final-panel-text">${
         supportReady
-          ? 'Вы проверили расхождения и собрали последнюю запись Джиби. Осталось завершить реконструкцию.'
+          ? 'Вы проверили расхождения и собрали опору версии. Осталось завершить реконструкцию.'
           : 'Необходимые выводы и материалы у вас есть. Вернитесь к шагам, чтобы завершить реконструкцию.'
       }</p>
       <div class="order-actions">
@@ -1256,7 +1439,10 @@ function finalGateMarkup(final) {
 
 function verdictMarkup() {
   const final = state.final;
-  const version = FINAL.versions.find((entry) => entry.id === final.versionId) || FINAL.versions[2];
+  const version =
+    FINAL.versions.find((entry) => entry.id === final.versionId) ||
+    FINAL.versions.find((entry) => entry.id === 'version_unknown') ||
+    FINAL.versions[0];
   const established = FINAL.established.filter((option) => option.truth && final.established.includes(option.id));
   const facts = established.length > 0 ? established : FINAL.established.filter((option) => option.truth);
   const supportTitles = final.support
@@ -1283,6 +1469,7 @@ function verdictMarkup() {
     </details>
     <div class="verdict-actions">
       <button class="btn btn-primary btn-block" data-action="verdict-return">Вернуться в музей</button>
+      <button class="btn btn-secondary btn-block" data-action="final-revise">Пересмотреть реконструкцию</button>
     </div>
   </div>`;
 }
@@ -1314,9 +1501,10 @@ function finalMarkup() {
     } else {
       body += finalSupportMarkup(final);
       const count = final.support.length;
+      const limits = supportLimits(final.versionId);
       footer = `<div class="nb-footer">
-        <div class="nb-selection">Выбрано: <strong>${count}</strong> из 3</div>
-        <button class="btn btn-primary" data-action="support-check" ${count >= 2 && count <= 3 ? '' : 'disabled'}>Завершить реконструкцию</button>
+        <div class="nb-selection">Выбрано: <strong>${count}</strong> из ${limits.max}</div>
+        <button class="btn btn-primary" data-action="support-check" ${count >= limits.min && count <= limits.max ? '' : 'disabled'}>Завершить реконструкцию</button>
       </div>`;
     }
   }
@@ -1448,14 +1636,15 @@ function inspectItem(itemId) {
   if (!item) return;
   const wasDraft = draftReady();
   state.inspected[itemId] = true;
-  const evResult = addEvidence(item.evidence);
+  const evResults = addEvidenceSet(item.evidence);
   saveState();
-  ui.sheet = { type: 'item', itemId, evResult };
+  ui.sheet = { type: 'item', itemId, evResults };
   render();
+  const added = Object.values(evResults).filter((result) => result === 'new').length;
   if (!wasDraft && draftReady()) {
     showToast('Основные материалы собраны. В блокноте можно открыть черновик реконструкции.');
-  } else if (evResult === 'new') {
-    showToast('Материал добавлен в блокнот.');
+  } else if (added > 0) {
+    showToast(added > 1 ? 'Материалы добавлены в блокнот.' : 'Материал добавлен в блокнот.');
   }
 }
 
@@ -1464,19 +1653,20 @@ function askQuestion(questionId) {
   if (!question || !isQuestionUnlocked(question)) return;
   const wasDraft = draftReady();
   state.asked[questionId] = true;
-  const evResult = addEvidence(question.evidence);
+  const evResults = addEvidenceSet(question.evidence);
   const newly = syncDiscoveries();
   saveState();
-  ui.sheet = { type: 'ask', view: 'answer', questionId, evResult };
+  ui.sheet = { type: 'ask', view: 'answer', questionId, evResults };
   render();
   scrollTopOf('.sheet-body');
   const discoveryMessage = discoveryToast(newly);
+  const added = Object.values(evResults).filter((result) => result === 'new').length;
   if (discoveryMessage) {
     showToast(discoveryMessage);
   } else if (!wasDraft && draftReady()) {
     showToast('Основные материалы собраны. В блокноте можно открыть черновик реконструкции.');
-  } else if (evResult === 'new') {
-    showToast('Материал добавлен в блокнот.');
+  } else if (added > 0) {
+    showToast(added > 1 ? 'Материалы добавлены в блокнот.' : 'Материал добавлен в блокнот.');
   }
 }
 
@@ -1580,7 +1770,7 @@ function checkVersion() {
   const final = state.final;
   if (final.solved || final.step !== 2 || !final.versionId) return;
   final.step = 3;
-  final.support = [];
+  final.support = final.support.filter((id) => hasEvidence(id)).slice(0, 4);
   final.supportFeedback = null;
   saveState();
   render();
@@ -1594,10 +1784,10 @@ function pickSupport(evidenceId) {
   const index = final.support.indexOf(evidenceId);
   if (index >= 0) {
     final.support.splice(index, 1);
-  } else if (final.support.length < 3) {
+  } else if (final.support.length < 4) {
     final.support.push(evidenceId);
   } else {
-    showToast('Можно выбрать не больше трёх материалов. Снимите выбор с одного из них.');
+    showToast('Можно выбрать не больше четырёх материалов. Снимите выбор с одного из них.');
     return;
   }
   final.supportFeedback = null;
@@ -1608,15 +1798,15 @@ function pickSupport(evidenceId) {
 function checkSupport() {
   const final = state.final;
   if (final.solved || final.step !== 3 || !final.versionId) return;
-  if (final.support.length < 2 || final.support.length > 3) return;
+  const limits = supportLimits(final.versionId);
+  if (final.support.length < limits.min || final.support.length > limits.max) return;
   const result = evaluateSupport(final.versionId, final.support);
   final.supportFeedback = result;
   if (result.ok) {
-    if (completionReady()) {
+    if (missingGates().length === 0) {
       final.step = 4;
       final.solved = true;
       final.gate = false;
-      state.discoveries = { dates: true, deathLink: true, professorView: true };
       saveState();
       render();
       scrollTopOf('.final-body');
@@ -1728,7 +1918,11 @@ function handleAction(action, element) {
       const evidence = EVIDENCE[data.evidence];
       if (!evidence || !evidence.room || !ITEMS[evidence.itemId]) return;
       state.room = evidence.room;
-      ui.sheet = { type: 'item', itemId: evidence.itemId, evResult: 'already' };
+      const evResults = {};
+      evidenceList(ITEMS[evidence.itemId].evidence).forEach((id) => {
+        evResults[id] = 'already';
+      });
+      ui.sheet = { type: 'item', itemId: evidence.itemId, evResults };
       ui.selected = [];
       ui.pairResult = null;
       saveState();
@@ -1845,6 +2039,18 @@ function handleAction(action, element) {
       checkSupport();
       return;
 
+    case 'final-revise':
+      if (!state.final.solved) return;
+      state.final.solved = false;
+      state.final.gate = false;
+      state.final.step = 1;
+      state.final.establishedFeedback = null;
+      state.final.supportFeedback = null;
+      saveState();
+      render();
+      scrollTopOf('.final-body');
+      return;
+
     case 'open-gate':
       if (state.final.solved) return;
       state.final.gate = true;
@@ -1931,21 +2137,23 @@ function init() {
   let loaded = loadCurrentState();
   let migrated = false;
   let hadObsolete = false;
+  let legacyVersion = null;
   try {
     if (!loaded) {
       const legacy = loadLegacyState();
       if (legacy) {
-        state = legacy;
+        state = legacy.state;
         state.version = SAVE_VERSION;
         state.gameVersion = VERSION;
         hasSave = true;
         saveState();
         loaded = state;
         migrated = true;
+        legacyVersion = legacy.version;
       }
     }
     hadObsolete = OLD_SAVE_KEYS.some((key) => Boolean(localStorage.getItem(key)));
-    localStorage.removeItem(LEGACY_SAVE_KEY);
+    LEGACY_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
     OLD_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
   } catch (error) {
     // Если хранилище недоступно, игра продолжает работать в памяти.
@@ -1963,8 +2171,8 @@ function init() {
     ui.notice = {
       title: `Версия ${VERSION}`,
       text: state.final.solved
-        ? 'Прогресс сохранён. Завершённая реконструкция осталась в силе.'
-        : 'Прогресс версии 0.2.0 сохранён. Расследование продолжается с того же места.'
+        ? 'Прогресс сохранён. Прежняя реконструкция осталась в силе; её можно пересмотреть в блокноте.'
+        : `Прогресс версии ${legacyVersion === 3 ? '0.2.0' : '0.2.1–0.2.2'} сохранён. Расследование продолжается с того же места.`
     };
   } else if (!hasSave && hadObsolete) {
     ui.notice = {
