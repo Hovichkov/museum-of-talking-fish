@@ -2557,4 +2557,79 @@ button:focus-visible {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Версия 0.2.1: черновик реконструкции и возврат к исследованию       */
+/* ------------------------------------------------------------------ */
+
+.draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(214, 171, 102, 0.32);
+  border-radius: 14px;
+  background: rgba(19, 48, 57, 0.78);
+}
+
+.draft-banner p {
+  flex: 1 1 auto;
+  color: #d6dfd6;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.draft-banner strong {
+  color: var(--brass-bright);
+  font-weight: 700;
+}
+
+.draft-banner .hint-toggle {
+  flex: 0 0 auto;
+}
+
+.gate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.gate-item {
+  padding: 11px 12px;
+  border: 1px solid rgba(214, 171, 102, 0.22);
+  border-radius: 14px;
+  background: rgba(7, 27, 36, 0.64);
+}
+
+.gate-item p {
+  margin-bottom: 9px;
+  color: #d3ded9;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.gate-action {
+  width: 100%;
+  justify-content: center;
+}
+
+.gate-panel .order-actions {
+  margin-top: 14px;
+}
+
+@media (max-width: 360px) {
+  .draft-banner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .draft-banner .hint-toggle {
+    align-self: flex-start;
+  }
+}
+
+
 
