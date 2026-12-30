@@ -13,15 +13,17 @@ import {
   QUESTION_ORDER,
   REQUIRED_FOR_FINAL,
   FINAL
-} from './story.js?v=0.2.1';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.2.1';
-import { icon, roomGlyph } from './ui-icons.js?v=0.2.1';
+} from './story.js?v=0.2.2';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.2.2';
+import { icon, roomGlyph } from './ui-icons.js?v=0.2.2';
 
 const SAVE_KEY = 'museum-fish-save-v4';
 const SAVE_VERSION = 4;
 const LEGACY_SAVE_KEY = 'museum-fish-save-v3';
 const OLD_SAVE_KEYS = ['museum-fish-save-v2', 'museum-fish-save-v1'];
 const CORE_MATERIALS = REQUIRED_FOR_FINAL.filter((id) => id !== 'jibi_final');
+const CLOSING_GUIDE_LINE =
+  'Благодарю вас за посещение музея Говорящей рыбы. Если у вас остались вопросы, я готов продолжить экскурсию';
 
 const KIND_LABELS = {
   exam: 'Осмотр и экспертиза',
@@ -249,7 +251,7 @@ function discoveryToast(newly) {
   if (!newly || newly.length === 0) return '';
   switch (newly[0]) {
     case 'dates':
-      return 'Открытие: даты исчезновения Джиби расходятся, и вы уточнили источник слов iZec 2.';
+      return 'Открытие: вы сверили даты исчезновения Джиби и услышали объяснение iZec 2.';
     case 'deathLink':
       return 'Открытие: обстоятельства смерти связываются с возможным проходом или ролью iZec 2.';
     case 'professorView':
@@ -462,6 +464,9 @@ function gameMarkup() {
   const activeType = ui.sheet ? ui.sheet.type : null;
   const items = room.items.map((id) => hotspotMarkup(ITEMS[id])).join('');
 
+  const guideText =
+    state.final.solved && room.id === 'hall' ? CLOSING_GUIDE_LINE : room.intro;
+
   return `<div class="game">
     <header class="topbar">
       <div class="topbar-brand">
@@ -485,7 +490,7 @@ function gameMarkup() {
         ${robotAvatar(46)}
         <div class="guide-main">
           <p class="guide-name">iZec 2 · экскурсовод</p>
-          <p class="guide-text">${esc(room.intro)}</p>
+          <p class="guide-text">${esc(guideText)}</p>
         </div>
       </section>
     </main>
@@ -1253,37 +1258,31 @@ function verdictMarkup() {
   const final = state.final;
   const version = FINAL.versions.find((entry) => entry.id === final.versionId) || FINAL.versions[2];
   const established = FINAL.established.filter((option) => option.truth && final.established.includes(option.id));
+  const facts = established.length > 0 ? established : FINAL.established.filter((option) => option.truth);
   const supportTitles = final.support
     .map((id) => EVIDENCE[id])
     .filter(Boolean)
     .map((evidence) => evidence.title);
-  const versionParagraphs = version.ending.map((paragraph) => `<p>${esc(paragraph)}</p>`).join('');
-  const unknownParagraphs = FINAL.commonUnknown.map((paragraph) => `<p>${esc(paragraph)}</p>`).join('');
-  const understandingParagraphs = FINAL.commonUnderstanding
-    .map((paragraph) => `<p>${esc(paragraph)}</p>`)
-    .join('');
 
   return `<div class="verdict">
-    <p class="verdict-kicker">Реконструкция · ${esc(version.title)}</p>
-    <h2 class="verdict-title">Что вы <em>установили</em> <br>и что осталось <em>неизвестным</em></h2>
+    <p class="verdict-kicker">Ваша реконструкция</p>
+    <h2 class="verdict-title">${esc(version.title)}</h2>
     <div class="verdict-rule">${icon('scale', 22)}</div>
-    <p class="verdict-support"><strong>Опора версии:</strong> ${esc(supportTitles.join(' · '))}</p>
-    <div class="verdict-section">
-      <h3 class="verdict-section-title">Установлено</h3>
-      <ul class="verdict-list">${established.map((option) => `<li>${esc(option.text)}</li>`).join('')}</ul>
+    <p class="verdict-summary">${esc(version.summary)}</p>
+    <div class="verdict-support-block">
+      <span class="verdict-label">Опора версии</span>
+      <p class="verdict-support-names">${esc(supportTitles.join(' · '))}</p>
     </div>
-    <div class="verdict-section">
-      <h3 class="verdict-section-title">Ваша версия</h3>
-      ${versionParagraphs}
+    <div class="verdict-gap">
+      <h3 class="verdict-gap-title">Чего не хватает для доказательства</h3>
+      <p>${esc(version.gap)}</p>
     </div>
-    <div class="verdict-section verdict-unknown">
-      <h3 class="verdict-section-title">Что осталось неизвестным</h3>
-      ${unknownParagraphs}
-    </div>
-    <div class="verdict-epilogue">${understandingParagraphs}</div>
+    <details class="verdict-facts">
+      <summary>Установленные факты</summary>
+      <ul class="verdict-list">${facts.map((option) => `<li>${esc(option.text)}</li>`).join('')}</ul>
+    </details>
     <div class="verdict-actions">
       <button class="btn btn-primary btn-block" data-action="verdict-return">Вернуться в музей</button>
-      <button class="btn btn-ghost btn-block" data-action="confirm-new-game">Начать заново</button>
     </div>
   </div>`;
 }

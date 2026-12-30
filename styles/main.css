@@ -2631,5 +2631,107 @@ button:focus-visible {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Версия 0.2.2: короткий итог и заключительная реплика                 */
+/* ------------------------------------------------------------------ */
+
+.verdict-title {
+  margin-bottom: 12px;
+  font-size: clamp(27px, 7.6vw, 34px);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.verdict-summary {
+  margin-bottom: 14px;
+  color: #e0e2d7 !important;
+  font-size: 17px !important;
+  line-height: 1.6 !important;
+}
+
+.verdict-support-block {
+  margin-bottom: 14px;
+  padding: 11px 12px;
+  border: 1px solid rgba(143, 210, 199, 0.28);
+  border-radius: 13px;
+  background: rgba(9, 34, 42, 0.7);
+}
+
+.verdict-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--glass);
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.verdict .verdict-support-names {
+  margin: 0;
+  color: #d4e3df;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.verdict-gap {
+  margin-bottom: 14px;
+  padding: 12px 13px;
+  border-left: 2px solid var(--brass);
+  border-radius: 0 14px 14px 0;
+  background: rgba(8, 30, 39, 0.66);
+}
+
+.verdict-gap-title {
+  margin-bottom: 5px;
+  color: var(--brass-bright);
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.verdict .verdict-gap p {
+  margin-bottom: 0;
+  color: #cfdcd7;
+  font-size: 15.5px;
+  line-height: 1.58;
+}
+
+.verdict-facts {
+  margin-bottom: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(214, 171, 102, 0.24);
+  border-radius: 14px;
+  background: rgba(5, 21, 29, 0.62);
+}
+
+.verdict-facts summary {
+  min-height: 46px;
+  padding: 12px 13px;
+  color: var(--brass-bright);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.verdict-facts[open] summary {
+  border-bottom: 1px solid rgba(214, 171, 102, 0.2);
+}
+
+.verdict-facts .verdict-list {
+  margin: 12px 14px 6px;
+}
+
+.verdict-actions {
+  margin-top: 16px;
+}
+
+
 
 
