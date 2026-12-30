@@ -315,7 +315,7 @@ function hallArt() {
 }
 
 function diningArt() {
-  return `<svg class="room-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Столовая: накрытый стол с остывшим завтраком, окно с дождём и океаном, сервант с папкой и голосовой медальон.">
+  return `<svg class="room-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Столовая: музейная реконструкция обеда с рыбными блюдами и вином, окно с дождём и океаном, аудиостанция и экран с кулинарной передачей.">
     <defs>
       <linearGradient id="dn-wall" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#071722"/>
@@ -391,18 +391,19 @@ function diningArt() {
       <path d="M178 76 L112 314 L288 314 L222 76 Z" fill="url(#dn-lamp)" opacity=".55"/>
     </g>
 
-    <!-- сервант с папкой -->
+    <!-- сервант с аудиостанцией -->
     <g>
       <rect x="-8" y="206" width="96" height="154" fill="url(#dn-wood)" stroke="#8b6a3f" stroke-width="1.5"/>
       <rect x="-8" y="200" width="100" height="12" fill="#0d2731" stroke="#a67d47" stroke-width="1.5"/>
       <rect x="6" y="234" width="68" height="52" fill="#081b23" stroke="#6f5634" stroke-width="1"/>
       <rect x="6" y="298" width="68" height="46" fill="#081b23" stroke="#6f5634" stroke-width="1"/>
       <circle cx="66" cy="260" r="3" fill="#c49a5c"/><circle cx="66" cy="321" r="3" fill="#c49a5c"/>
-      <g transform="rotate(7 52 198)">
-        <rect x="26" y="184" width="58" height="34" rx="2" fill="#cdb98f"/>
-        <rect x="26" y="184" width="58" height="34" rx="2" fill="none" stroke="#8c744e" stroke-width="1.4"/>
-        <path d="M34 194 H72 M34 201 H64 M34 208 H70" stroke="#6e5c42" stroke-width="1.5" stroke-linecap="round"/>
-        <path d="M56 184 V218" stroke="#9a8158" stroke-width="2"/>
+      <g transform="rotate(5 50 198)">
+        <rect x="22" y="182" width="62" height="38" rx="4" fill="#0c2933" stroke="#c79a57" stroke-width="2"/>
+        <rect x="28" y="188" width="50" height="26" rx="2" fill="#12434c" opacity=".85"/>
+        <path d="M32 201 C38 192 42 210 48 198 C53 188 57 208 63 198 C67 191 70 202 74 196" fill="none" stroke="#f0d39a" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="76" cy="222" r="7" fill="none" stroke="#c79a57" stroke-width="2"/>
+        <path d="M68 216 C60 208 48 210 44 218" fill="none" stroke="#c79a57" stroke-width="1.6" stroke-linecap="round"/>
       </g>
     </g>
 
@@ -423,35 +424,46 @@ function diningArt() {
       <path d="M382 234 L400 234 L400 500 L340 500 Z" fill="#031018" opacity=".5"/>
     </g>
 
-    <!-- остывший завтрак -->
+    <!-- музейная реконструкция обеда -->
     <g>
-      <ellipse cx="200" cy="318" rx="64" ry="26" fill="#0a1b21" opacity=".28"/>
-      <ellipse cx="200" cy="308" rx="62" ry="25" fill="#d8ceb4" stroke="#9c8c6f" stroke-width="1.5"/>
-      <ellipse cx="200" cy="307" rx="47" ry="18" fill="#b8aa8c"/>
-      <path d="M172 302 C178 290 194 289 204 295 C198 298 190 301 186 307 Z" fill="#8f6a3c"/>
-      <path d="M171 301 C177 288 195 287 206 294" fill="none" stroke="#c59b61" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="220" cy="307" rx="27" ry="11" fill="#f0e5ca" opacity=".7"/>
-      <!-- чашка с остывшим кофе -->
-      <ellipse cx="246" cy="288" rx="23" ry="9" fill="#0a1a20" opacity=".25"/>
-      <path d="M228 268 H264 L260 292 C258 300 234 300 232 292 Z" fill="#d9d0bb" stroke="#9d8f73" stroke-width="1.5"/>
-      <ellipse cx="246" cy="268" rx="18" ry="6.5" fill="#e8dfca" stroke="#9d8f73" stroke-width="1.3"/>
-      <ellipse cx="246" cy="269" rx="14" ry="4.6" fill="#3a2717"/>
-      <path d="M240 270 C243 266 249 267 252 270" fill="none" stroke="#7a5a34" stroke-width="1.2" opacity=".6"/>
-      <path d="M263 274 C276 272 278 286 262 286" fill="none" stroke="#c7b99c" stroke-width="4" stroke-linecap="round"/>
-      <!-- карточка "последний завтрак" -->
-      <g transform="rotate(5 156 342)">
-        <rect x="126" y="332" width="60" height="24" rx="2" fill="#e6dcc6" stroke="#9c8a69" stroke-width="1"/>
-        <path d="M133 340 H176 M133 346 H166" stroke="#6e5e45" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- большое блюдо с рыбой -->
+      <ellipse cx="192" cy="321" rx="58" ry="24" fill="#0a1b21" opacity=".28"/>
+      <ellipse cx="192" cy="312" rx="56" ry="23" fill="#d8ceb4" stroke="#9c8c6f" stroke-width="1.5"/>
+      <ellipse cx="192" cy="311" rx="43" ry="17" fill="#b8aa8c"/>
+      <path d="M164 308 C172 294 194 292 210 300 C214 304 214 313 208 316 C190 320 174 317 164 308 Z" fill="#9a7440"/>
+      <path d="M168 303 C178 296 196 296 208 302" fill="none" stroke="#d2a568" stroke-width="3" stroke-linecap="round"/>
+      <path d="M208 307 L224 300 L220 310 L226 318 Z" fill="#8d6938"/>
+      <path d="M180 313 C190 310 200 312 208 308" fill="none" stroke="#6f875f" stroke-width="2" stroke-linecap="round"/>
+      <!-- малая тарелка с морепродуктами -->
+      <ellipse cx="238" cy="340" rx="35" ry="14" fill="#d8ceb4" stroke="#9c8c6f" stroke-width="1.3"/>
+      <ellipse cx="238" cy="339" rx="24" ry="9" fill="#c7b99b"/>
+      <circle cx="232" cy="337" r="7" fill="#a65f45"/><circle cx="245" cy="340" r="6" fill="#b87352"/>
+      <path d="M224 343 C232 348 244 348 252 343" fill="none" stroke="#6f875f" stroke-width="2" stroke-linecap="round"/>
+      <!-- бокал белого вина -->
+      <g transform="translate(270 276)">
+        <ellipse cx="0" cy="35" rx="16" ry="5" fill="#0a1a20" opacity=".25"/>
+        <path d="M-11 -18 H11 L9 4 C8 12 -8 12 -9 4 Z" fill="#d9d0bb" opacity=".36" stroke="#d9d0bb" stroke-width="1.4"/>
+        <path d="M-9 3 C-6 9 6 9 9 3 L8 9 C4 14 -4 14 -8 9 Z" fill="#d9b45e" opacity=".72"/>
+        <path d="M0 12 V32 M-10 34 H10" stroke="#d8cfb8" stroke-width="1.8" stroke-linecap="round"/>
+      </g>
+      <!-- музейная табличка "реконструкция" -->
+      <g transform="rotate(4 146 354)">
+        <rect x="112" y="342" width="68" height="24" rx="2" fill="#e6dcc6" stroke="#9c8a69" stroke-width="1"/>
+        <path d="M120 350 H172 M120 356 H158" stroke="#6e5e45" stroke-width="1.6" stroke-linecap="round"/>
       </g>
     </g>
 
-    <!-- голосовой медальон на столе -->
-    <g transform="translate(292 250)">
-      <path d="M-20 -12 C-34 -24 -38 -10 -24 -4 M20 -12 C34 -24 38 -10 24 -4" fill="none" stroke="#b68b50" stroke-width="1.6"/>
-      <ellipse cx="0" cy="5" rx="22" ry="8" fill="#08191f" opacity=".35"/>
-      <ellipse cx="0" cy="0" rx="19" ry="12" fill="#17616a" stroke="#cba25f" stroke-width="2"/>
-      <ellipse cx="0" cy="-1" rx="12" ry="7" fill="#1c7b7d" opacity=".7"/>
-      <path d="M-8 0 C-4 -5 4 5 8 0" fill="none" stroke="#f0d39a" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- экран с кулинарной передачей -->
+    <g transform="translate(292 242) rotate(-3)">
+      <ellipse cx="0" cy="26" rx="30" ry="7" fill="#08191f" opacity=".35"/>
+      <rect x="-35" y="-25" width="70" height="50" rx="6" fill="#071a22" stroke="#c79a57" stroke-width="2.2"/>
+      <rect x="-29" y="-19" width="58" height="38" rx="2" fill="#124650"/>
+      <path d="M-20 9 C-11 -2 8 -2 18 9 Z" fill="#e2c089" opacity=".85"/>
+      <circle cx="-4" cy="-7" r="5" fill="#f0d29e" opacity=".85"/>
+      <path d="M10 -10 L21 -4 L10 2 Z" fill="#f4e3c1" opacity=".9"/>
+      <path d="M-29 15 C-16 9 0 19 13 13 C21 9 27 13 29 11" fill="none" stroke="#9fd6cc" stroke-opacity=".36" stroke-width="1.3"/>
+      <path d="M-21 29 V34 M21 29 V34" stroke="#8d6a3d" stroke-width="4"/>
+      <rect x="-28" y="33" width="56" height="5" rx="2" fill="#0a1f27"/>
     </g>
 
     <!-- блик на столе и виньетка -->
@@ -461,7 +473,7 @@ function diningArt() {
 }
 
 function bedroomArt() {
-  return `<svg class="room-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Спальня профессора: кровать, кресло с пижамой, тумбочка с диктофоном, высокое окно на океан.">
+  return `<svg class="room-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Спальня профессора: кровать с раскрытым блокнотом, кресло с подлинной пижамой, тумбочка с экраном интервью, музейная табличка и высокое окно на океан.">
     <defs>
       <linearGradient id="bd-wall" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#06141f"/>
@@ -511,6 +523,14 @@ function bedroomArt() {
     <path d="M62 402 L338 386 L372 500 L42 500 Z" fill="#0c2c35" opacity=".78"/>
     <path d="M86 410 L326 396 L350 500 L74 500 Z" fill="none" stroke="#c39758" stroke-opacity=".24" stroke-width="1.5"/>
 
+    <!-- музейная табличка об обстоятельствах смерти -->
+    <g>
+      <rect x="47" y="126" width="66" height="52" rx="3" fill="#0b232c" stroke="#c29657" stroke-width="2"/>
+      <rect x="53" y="132" width="54" height="40" rx="1" fill="#123b45" opacity=".85"/>
+      <path d="M59 141 H100 M59 147 H94 M59 153 H98 M59 159 H88 M59 165 H95" stroke="#e5dcc4" stroke-opacity=".72" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="100" cy="171" r="3" fill="#d9ad68"/>
+    </g>
+
     <!-- высокое окно на океан -->
     <g>
       <rect x="142" y="32" width="120" height="180" rx="60" fill="#041118" stroke="#9d7742" stroke-width="5"/>
@@ -550,12 +570,13 @@ function bedroomArt() {
         <path d="M116 334 C164 344 246 344 290 332"/>
         <path d="M104 356 C166 370 246 368 300 352"/>
       </g>
-      <!-- планшет с медицинской картой на кровати -->
-      <g transform="rotate(-7 208 328)">
-        <rect x="177" y="316" width="62" height="26" rx="4" fill="#08212a" stroke="#c79a59" stroke-width="1.8"/>
-        <rect x="182" y="320" width="52" height="18" rx="2" fill="#1a5a61" opacity=".8"/>
-        <path d="M188 329 H218 M188 334 H208" stroke="#cfeee4" stroke-opacity=".55" stroke-width="1.4" stroke-linecap="round"/>
-        <circle cx="227" cy="330" r="3" fill="#e0b06b" opacity=".8"/>
+      <!-- раскрытый блокнот на кровати -->
+      <g transform="rotate(-6 208 328)">
+        <rect x="177" y="314" width="62" height="30" rx="3" fill="#0a222b" stroke="#c79a59" stroke-width="1.8"/>
+        <path d="M208 316 V342" stroke="#8e7448" stroke-width="1.6"/>
+        <path d="M183 322 H203 M183 327 H201 M183 332 H204 M183 337 H197" stroke="#d8c9a8" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M213 322 H231 M213 327 H229 M213 332 H232 M213 337 H225" stroke="#d8c9a8" stroke-opacity=".62" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M196 314 L196 308 M200 312 L202 308" stroke="#b68a4e" stroke-width="1.6" stroke-linecap="round"/>
       </g>
       <!-- ножки -->
       <path d="M104 384 V402 M296 384 V402" stroke="#6f5634" stroke-width="6" stroke-linecap="round"/>
@@ -579,7 +600,7 @@ function bedroomArt() {
       <path d="M66 308 H82 M66 312 H78" stroke="#2c2215" stroke-width="1.2"/>
     </g>
 
-    <!-- тумбочка с лампой и диктофоном -->
+    <!-- тумбочка с лампой и экраном интервью -->
     <g>
       <rect x="304" y="302" width="78" height="92" rx="3" fill="#0b222b" stroke="#98713f" stroke-width="2"/>
       <rect x="300" y="296" width="86" height="12" rx="2" fill="#0f303a" stroke="#b68a4e" stroke-width="1.5"/>
@@ -593,12 +614,15 @@ function bedroomArt() {
       <ellipse cx="346" cy="286" rx="28" ry="7" fill="#0a1a21" opacity=".8"/>
       <ellipse cx="346" cy="286" rx="22" ry="5" fill="#caa15f" opacity=".6"/>
       <path d="M334 244 L282 303 L400 303 L360 244 Z" fill="#ffd898" opacity=".12"/>
-      <!-- диктофон -->
-      <g transform="rotate(5 326 316)">
-        <rect x="307" y="307" width="40" height="24" rx="4" fill="#0b232c" stroke="#c29657" stroke-width="1.6"/>
-        <circle cx="316" cy="319" r="4.4" fill="none" stroke="#91c9bf" stroke-width="1.3"/>
-        <circle cx="316" cy="319" r="1.5" fill="#e3b36c"/>
-        <path d="M327 315 H340 M327 320 H336" stroke="#9fcfc5" stroke-opacity=".65" stroke-width="1.4" stroke-linecap="round"/>
+      <!-- экран с интервью -->
+      <g transform="rotate(3 326 318)">
+        <ellipse cx="326" cy="335" rx="25" ry="5" fill="#07151c" opacity=".6"/>
+        <rect x="302" y="297" width="48" height="36" rx="4" fill="#0a222b" stroke="#c79a59" stroke-width="1.8"/>
+        <rect x="306" y="301" width="40" height="28" rx="2" fill="#14424b"/>
+        <circle cx="322" cy="311" r="5" fill="#e0b77c" opacity=".85"/>
+        <path d="M310 326 C315 318 335 318 342 326 Z" fill="#d7ae75" opacity=".8"/>
+        <path d="M339 305 L348 310 L339 315 Z" fill="#f7e7c8" opacity=".9"/>
+        <path d="M302 333 V338 M350 333 V338" stroke="#8d6a3d" stroke-width="3"/>
       </g>
     </g>
 
@@ -608,7 +632,7 @@ function bedroomArt() {
 }
 
 function officeArt() {
-  return `<svg class="room-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Кабинет профессора: пустой аквариум со скрытым проходом, повреждённый коммуникатор, рабочий стол с флаконом и акустический архив.">
+  return `<svg class="room-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Кабинет профессора: пустой аквариум со скрытым проходом в океан, повреждённый коммуникатор, рабочий стол и терминал с восстановленным документом.">
     <defs>
       <linearGradient id="of-wall" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#06131d"/>
@@ -682,23 +706,21 @@ function officeArt() {
       <rect x="16" y="332" width="218" height="16" fill="#06171e" stroke="#6f5634" stroke-width="1"/>
     </g>
 
-    <!-- акустический архив на верхней полке -->
+    <!-- терминал с восстановленным документом на верхней полке -->
     <g>
       <rect x="286" y="78" width="108" height="10" fill="#0d2832" stroke="#9a7542" stroke-width="1.5"/>
       <rect x="292" y="88" width="8" height="66" fill="#0a1e26" stroke="#6f5634"/>
       <rect x="380" y="88" width="8" height="66" fill="#0a1e26" stroke="#6f5634"/>
       <rect x="300" y="92" width="84" height="50" rx="4" fill="#0a222b" stroke="#bd9154" stroke-width="2"/>
-      <circle cx="322" cy="117" r="14" fill="#06151c" stroke="#d3aa68" stroke-width="2"/>
-      <circle cx="322" cy="117" r="5" fill="none" stroke="#91c9bf" stroke-width="1.5"/>
-      <circle cx="358" cy="117" r="14" fill="#06151c" stroke="#d3aa68" stroke-width="2"/>
-      <circle cx="358" cy="117" r="5" fill="none" stroke="#91c9bf" stroke-width="1.5"/>
-      <path d="M336 117 H344" stroke="#d3aa68" stroke-width="2"/>
-      <circle cx="306" cy="98" r="2" fill="#d99a5e"/>
-      <circle cx="312" cy="98" r="2" fill="#79b9ad"/>
+      <rect x="306" y="97" width="72" height="36" rx="2" fill="#123d46" opacity=".9"/>
+      <path d="M312 105 H368 M312 111 H360 M312 117 H366 M312 123 H350" stroke="#d7eadf" stroke-opacity=".62" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M356 127 H366" stroke="#e9c889" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="308" cy="137" r="2" fill="#d99a5e"/>
+      <circle cx="315" cy="137" r="2" fill="#79b9ad"/>
       <path d="M286 154 H394 M292 158 V176 M386 158 V176" stroke="#6f5634" stroke-width="3"/>
     </g>
 
-    <!-- повреждённый коммуникатор "Лира" -->
+    <!-- повреждённый коммуникатор -->
     <g>
       <rect x="246" y="164" width="142" height="160" rx="8" fill="#081b24" stroke="#9d7742" stroke-width="2.5"/>
       <rect x="258" y="178" width="118" height="84" rx="4" fill="#041118" stroke="#6c5a3c" stroke-width="1.5"/>
@@ -746,15 +768,6 @@ function officeArt() {
         <rect x="228" y="372" width="80" height="50" rx="2" fill="#cdbf9f"/>
         <rect x="234" y="378" width="68" height="38" fill="none" stroke="#96825f" stroke-width="1"/>
         <path d="M240 386 H292 M240 392 H286 M240 398 H280 M240 404 H270" stroke="#6e5e45" stroke-width="1.5" stroke-linecap="round"/>
-      </g>
-      <!-- флакон "Акванол" -->
-      <g transform="translate(202 368) rotate(-8)">
-        <ellipse cx="0" cy="18" rx="18" ry="5" fill="#031017" opacity=".6"/>
-        <rect x="-8" y="-4" width="16" height="24" rx="4" fill="#151a18" stroke="#9f7c49" stroke-width="1.5" opacity=".95"/>
-        <rect x="-5" y="-12" width="10" height="9" rx="2" fill="#2a2e26" stroke="#9f7c49" stroke-width="1.2"/>
-        <rect x="-9" y="2" width="18" height="11" rx="1" fill="#d8c9a8"/>
-        <path d="M-6 6 H6 M-6 9 H3" stroke="#6b5a3d" stroke-width="1" stroke-linecap="round"/>
-        <path d="M-3 16 C-1 14 2 14 4 16" fill="none" stroke="#5b4c32" stroke-width="2" opacity=".7"/>
       </g>
       <!-- перо и мензурка -->
       <path d="M286 368 L312 352" stroke="#c69a5d" stroke-width="2.5" stroke-linecap="round"/>
