@@ -13,9 +13,9 @@ import {
   QUESTION_ORDER,
   REQUIRED_FOR_FINAL,
   FINAL
-} from './story.js';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js';
-import { icon, roomGlyph } from './ui-icons.js';
+} from './story.js?v=0.2.0';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.2.0';
+import { icon, roomGlyph } from './ui-icons.js?v=0.2.0';
 
 const SAVE_KEY = 'museum-fish-save-v3';
 const SAVE_VERSION = 3;
