@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.6.3';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.3';
-import { icon, roomGlyph } from './ui-icons.js?v=0.6.3';
+} from './story.js?v=0.6.4';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.4';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.4';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -268,6 +268,7 @@ function defaultUi() {
     finalSupportAll: false,
     selected: [],
     pairResult: null,
+    compareScroll: null,
     expandedEvidence: {},
     hint: null,
     notice: null
@@ -1080,7 +1081,7 @@ function askAnswerMarkup(sheet) {
   if (!question) return askListMarkup();
   const fromNotebook = Boolean(sheet.fromNotebook);
   const evIds = evidenceList(question.evidence);
-  const reward = fromNotebook ? '' : rewardsMarkup(evIds, sheet.evResults);
+  const reward = sheet.evResults ? rewardsMarkup(evIds, sheet.evResults) : '';
   const paragraphs = question.answer.map((line) => `<p>${esc(line)}</p>`).join('');
   const top = fromNotebook
     ? ''
@@ -1154,40 +1155,50 @@ function finalCtaMarkup() {
   </div>`;
 }
 
+function pairNamesMarkup(result) {
+  const ids = [result.a, result.b].filter((id) => id && EVIDENCE[id]);
+  if (ids.length === 0) return '';
+  const parts = ids.map((id, index) => {
+    const evidence = EVIDENCE[id];
+    return `<button class="pair-result-name" data-action="pair-open" data-evidence="${esc(id)}">
+      <span class="pair-result-num">${index + 1}</span>
+      <span class="pair-result-name-text">${esc(evidence.title)}</span>
+      ${icon('eye', 13)}
+    </button>`;
+  });
+  return `<div class="pair-result-names" aria-label="Сопоставленные материалы">${parts.join('')}</div>`;
+}
+
 function deductionMarkup() {
   const result = ui.pairResult;
   if (!result) return '';
-  if (!result.ok) {
-    return `<div class="deduction is-neutral">
-      <div class="deduction-icon">${icon('info', 18)}</div>
-      <div class="deduction-main">
-        <p class="deduction-kicker">Наблюдение без вывода</p>
-        <h3 class="deduction-title">${esc(result.title)}</h3>
-        <p class="deduction-text">${esc(result.text)}</p>
-      </div>
-    </div>`;
-  }
-
-  const question = result.questionId ? QUESTIONS[result.questionId] : null;
+  const ok = Boolean(result.ok);
+  const question = ok && result.questionId ? QUESTIONS[result.questionId] : null;
   const asked = question && state.asked[question.id];
-  let button = '';
+  let inside = '';
   if (question) {
-    button = `<button class="btn btn-secondary btn-small" data-action="ask-from-notebook" data-question="${question.id}">
+    inside = `<button class="btn btn-secondary btn-small deduction-question" data-action="ask-from-notebook" data-question="${question.id}">
       ${icon(asked ? 'eye' : 'ask', 18)}
       ${asked ? 'Перечитать ответ: ' : 'Спросить iZec: '}«${esc(question.text)}»
     </button>`;
+  } else if (ok) {
+    inside = '<p class="deduction-note">Наблюдение сохранено во вкладке «Выводы».</p>';
   }
-  const footer = question
-    ? button
-    : '<p class="deduction-note">Наблюдение сохранено во вкладке «Выводы».</p>';
-  return `<div class="deduction">
-    <div class="deduction-icon">${icon('link', 18)}</div>
-    <div class="deduction-main">
-      <p class="deduction-kicker">${result.alreadySolved ? 'Пара уже сопоставлена' : 'Вывод посетителя'}</p>
-      <h3 class="deduction-title">${esc(result.title)}</h3>
-      <p class="deduction-text">${esc(result.text)}</p>
-      ${footer}
+  const kicker = !ok ? 'Наблюдение без вывода' : result.alreadySolved ? 'Пара уже сопоставлена' : 'Вывод посетителя';
+  return `<div class="deduction pair-result ${ok ? '' : 'is-neutral'}">
+    <div class="pair-result-head">
+      <div class="deduction-icon">${icon(ok ? 'link' : 'info', 18)}</div>
+      <div class="pair-result-head-main">
+        <p class="deduction-kicker">${kicker}</p>
+        ${pairNamesMarkup(result)}
+      </div>
     </div>
+    <h3 class="deduction-title">${esc(result.title)}</h3>
+    <div class="pair-result-scroll">
+      <p class="deduction-text">${esc(result.text)}</p>
+      ${inside}
+    </div>
+    <button class="btn btn-primary btn-block pair-continue" data-action="pair-continue">Продолжить сопоставление</button>
   </div>`;
 }
 
@@ -1236,6 +1247,7 @@ function evidenceToolbarMarkup() {
 }
 
 function pairFooterMarkup() {
+  if (ui.pairResult) return deductionMarkup();
   const count = ui.selected.length;
   const filter = ui.evidenceFilter === 'important' ? 'important' : 'all';
   const nextEmpty = count;
@@ -1250,11 +1262,7 @@ function pairFooterMarkup() {
           <button class="pair-slot-remove" data-action="pair-remove" data-index="${index}" aria-label="Убрать из пары: ${esc(evidence.title)}">${icon('close', 14)}</button>
         </div>`;
       }
-      if (
-        filter === 'important' &&
-        state.important.length < 2 &&
-        index === nextEmpty
-      ) {
+      if (filter === 'important' && index === nextEmpty) {
         return `<div class="pair-slot is-empty">
           <span class="pair-slot-num">${index + 1}</span>
           <button class="pair-slot-all" data-action="ev-filter" data-filter="all">Открыть все материалы</button>
@@ -1341,14 +1349,13 @@ function notebookMarkup() {
   body += finalCtaMarkup();
 
   if (tab === 'evidence') {
-    body += deductionMarkup();
     if (evidenceCount === 0) {
       body += '<div class="nb-empty">Материалов пока нет. Осмотрите предметы в комнатах: маркеры на иллюстрациях и список под ней открывают описание и источник.</div>';
     } else {
       body += evidenceToolbarMarkup();
       body += hintMarkup();
       const visibleIds = filter === 'important'
-        ? state.evidence.filter((id) => state.important.includes(id))
+        ? state.evidence.filter((id) => state.important.includes(id) || ui.selected.includes(id))
         : state.evidence.slice();
       const importantCount = state.important.length;
       if (visibleIds.length === 0) {
@@ -2096,20 +2103,28 @@ function inspectItem(itemId) {
   }
 }
 
-function askQuestion(questionId) {
+function askQuestion(questionId, { fromNotebook = false } = {}) {
   const question = QUESTIONS[questionId];
   if (!question || !isQuestionUnlocked(question)) return;
   rememberNotebookScroll();
+  const wasAsked = Boolean(state.asked[questionId]);
   const wasDraft = draftReady();
   state.asked[questionId] = true;
   const evResults = addEvidenceSet(question.evidence);
   const newly = syncDiscoveries();
   saveState();
-  ui.sheet = { type: 'ask', view: 'answer', questionId, evResults };
+  const showResults = !(fromNotebook && wasAsked);
+  ui.sheet = {
+    type: 'ask',
+    view: 'answer',
+    questionId,
+    fromNotebook,
+    evResults: showResults ? evResults : null
+  };
   render();
   scrollTopOf('.sheet-body');
   const discoveryMessage = discoveryToast(newly);
-  const added = Object.values(evResults).filter((result) => result === 'new').length;
+  const added = showResults ? Object.values(evResults).filter((result) => result === 'new').length : 0;
   if (discoveryMessage) {
     showToast(discoveryMessage);
   } else if (!wasDraft && draftReady()) {
@@ -2119,21 +2134,31 @@ function askQuestion(questionId) {
   }
 }
 
+function rememberCompareScroll() {
+  const body = document.querySelector('.sheet-body');
+  ui.compareScroll = body ? body.scrollTop : (ui.notebookScroll || 0);
+  ui.notebookScroll = ui.compareScroll;
+}
+
 function compareSelected() {
   if (ui.selected.length !== 2) return;
   const [first, second] = ui.selected;
+  const firstEvidence = EVIDENCE[first];
+  const secondEvidence = EVIDENCE[second];
+  if (!firstEvidence || !secondEvidence) return;
+  rememberCompareScroll();
   const pair = PAIRS.find(
     (entry) =>
       (entry.a === first && entry.b === second) || (entry.a === second && entry.b === first)
   );
 
   if (!pair) {
-    const firstEvidence = EVIDENCE[first];
-    const secondEvidence = EVIDENCE[second];
     ui.pairResult = {
       ok: false,
+      a: first,
+      b: second,
       title: 'Пока без отдельного вывода',
-      text: `«${firstEvidence ? firstEvidence.title : 'Один материал'}» и «${secondEvidence ? secondEvidence.title : 'другой материал'}» пока не складываются в отдельное наблюдение. Это не ошибка: материалы остаются в блокноте, и к ним можно вернуться.`
+      text: `«${firstEvidence.title}» и «${secondEvidence.title}» пока не складываются в отдельное наблюдение. Это не ошибка: материалы остаются в блокноте, и к ним можно вернуться.`
     };
     ui.selected = [];
     renderPreservingScroll();
@@ -2146,6 +2171,8 @@ function compareSelected() {
   saveState();
   ui.pairResult = {
     ok: true,
+    a: first,
+    b: second,
     title: pair.title,
     text: pair.deduction,
     questionId: pair.question || null,
@@ -2157,6 +2184,44 @@ function compareSelected() {
     const discoveryMessage = discoveryToast(newly);
     if (discoveryMessage) showToast(discoveryMessage);
     else showToast(pair.question ? 'Вывод сохранён. Открыт новый вопрос для iZec 2.' : 'Наблюдение сохранено во вкладке «Выводы».');
+  }
+}
+
+function continueAfterPairResult() {
+  const target = typeof ui.compareScroll === 'number' ? ui.compareScroll : null;
+  ui.pairResult = null;
+  render();
+  const body = document.querySelector('.sheet-body');
+  if (body && target !== null) body.scrollTop = target;
+  if (target !== null) ui.notebookScroll = target;
+}
+
+function initNotebookDefaults() {
+  ui.notebookTab = 'evidence';
+  ui.notebookMode = 'collection';
+  ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
+  ui.markHint = state.important.length === 0;
+  ui.notebookScroll = 0;
+  ui.selected = [];
+  ui.pairResult = null;
+  ui.compareScroll = null;
+}
+
+function openNotebookSheet({ tab = null, saveAfter = false } = {}) {
+  const firstOpen = !ui.notebookVisited;
+  rememberNotebookScroll();
+  ui.sheet = { type: 'notebook' };
+  ui.confirm = null;
+  if (firstOpen) initNotebookDefaults();
+  if (tab) ui.notebookTab = tab;
+  ui.notebookVisited = true;
+  if (saveAfter) saveState();
+  render();
+  if (ui.notebookTab === 'evidence') {
+    const body = document.querySelector('.sheet-body');
+    if (body) body.scrollTop = ui.notebookScroll || 0;
+  } else {
+    scrollTopOf('.sheet-body');
   }
 }
 
@@ -2341,6 +2406,7 @@ function handleAction(action, element) {
       ui.confirm = null;
       ui.selected = [];
       ui.pairResult = null;
+      ui.compareScroll = null;
       ui.notebookTab = 'evidence';
       ui.notebookVisited = false;
       ui.aquariumScene = false;
@@ -2422,8 +2488,11 @@ function handleAction(action, element) {
       return;
 
     case 'ask-question':
-    case 'ask-from-notebook':
       askQuestion(data.question);
+      return;
+
+    case 'ask-from-notebook':
+      askQuestion(data.question, { fromNotebook: true });
       return;
 
     case 'ask-back':
@@ -2432,28 +2501,9 @@ function handleAction(action, element) {
       scrollTopOf('.sheet-body');
       return;
 
-    case 'open-notebook': {
-      const firstOpen = !ui.notebookVisited;
-      rememberNotebookScroll();
-      ui.sheet = { type: 'notebook' };
-      ui.confirm = null;
-      if (firstOpen) {
-        ui.notebookTab = 'evidence';
-        ui.notebookMode = 'collection';
-        ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
-        ui.markHint = state.important.length === 0;
-        ui.notebookScroll = 0;
-        ui.selected = [];
-        ui.pairResult = null;
-      }
-      ui.notebookVisited = true;
-      render();
-      if (!firstOpen && ui.notebookTab === 'evidence') {
-        const body = document.querySelector('.sheet-body');
-        if (body) body.scrollTop = ui.notebookScroll || 0;
-      }
+    case 'open-notebook':
+      openNotebookSheet();
       return;
-    }
 
     case 'nb-tab': {
       if (ui.notebookTab === 'evidence') rememberNotebookScroll();
@@ -2545,22 +2595,25 @@ function handleAction(action, element) {
       compareSelected();
       return;
 
-    case 'open-final':
+    case 'pair-continue':
+      continueAfterPairResult();
+      return;
+
+    case 'open-final': {
       if (!draftReady() && !state.final.solved) return;
+      const fromNotebook = Boolean(ui.sheet && ui.sheet.type === 'notebook');
       rememberNotebookScroll();
-      ui.sheet = { type: 'final' };
+      ui.sheet = { type: 'final', fromNotebook };
       ui.confirm = null;
       ui.aquariumScene = false;
       ui.aquariumReread = false;
       saveState();
       render();
       return;
+    }
 
     case 'final-close':
-      ui.sheet = null;
-      ui.confirm = null;
-      saveState();
-      render();
+      closeSheet();
       return;
 
     case 'toggle-established':
@@ -2640,19 +2693,7 @@ function handleAction(action, element) {
       return;
 
     case 'gate-notebook':
-      ui.sheet = { type: 'notebook' };
-      ui.notebookTab = 'evidence';
-      ui.notebookMode = 'collection';
-      ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
-      ui.markHint = state.important.length === 0;
-      ui.notebookVisited = true;
-      ui.notebookScroll = 0;
-      ui.selected = [];
-      ui.pairResult = null;
-      ui.confirm = null;
-      saveState();
-      render();
-      scrollTopOf('.sheet-body');
+      openNotebookSheet({ tab: 'evidence', saveAfter: true });
       return;
 
     case 'gate-ask':
@@ -2751,6 +2792,30 @@ document.addEventListener('keydown', (event) => {
     closeSheet();
   }
 });
+
+document.addEventListener(
+  'scroll',
+  (event) => {
+    const target = event.target;
+    if (!target || !target.classList || !target.classList.contains('sheet-body')) return;
+    if (ui.sheet && ui.sheet.type === 'notebook') ui.notebookScroll = target.scrollTop;
+  },
+  true
+);
+
+const wideLayoutQuery = window.matchMedia('(min-width: 760px)');
+
+function restoreNotebookAfterLayoutChange() {
+  if (!ui.sheet || ui.sheet.type !== 'notebook' || ui.notebookTab !== 'evidence') return;
+  const body = document.querySelector('.sheet-body');
+  if (body) body.scrollTop = ui.notebookScroll || 0;
+}
+
+if (typeof wideLayoutQuery.addEventListener === 'function') {
+  wideLayoutQuery.addEventListener('change', restoreNotebookAfterLayoutChange);
+} else if (typeof wideLayoutQuery.addListener === 'function') {
+  wideLayoutQuery.addListener(restoreNotebookAfterLayoutChange);
+}
 
 function init() {
   let loaded = loadCurrentState();
