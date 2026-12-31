@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.5.0';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.5.0';
-import { icon, roomGlyph } from './ui-icons.js?v=0.5.0';
+} from './story.js?v=0.6.0';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.0';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.0';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -24,7 +24,7 @@ const CORE_MATERIALS = ['death', 'news', 'museum', 'coffee', 'robots', 'izec'];
 const CLOSING_GUIDE_LINE =
   'Благодарю вас за посещение музея Говорящей рыбы. Если у вас остались вопросы, я готов продолжить экскурсию';
 const AQUARIUM_SCENE_PROSE =
-  'Аквариум в кабинете пуст. Свет ложится на стекло и пустое дно; в задней стенке приоткрыта створка тоннеля. На табличке — имя Джиби; рядом — записи, стенды и документ. В комнате ни звука. У стекла нет ни тени, ни движения.';
+  'Свет проходит через стекло и ложится на дно аквариума. В глубине приоткрыта створка тоннеля. На табличке осталось имя Джиби.';
 const DIBI_FRAGMENT =
   'Jibi одиноко. Jibi хочет домой. [Но] Jibi не может оставить Professor_ страдать';
 
@@ -213,6 +213,7 @@ function defaultUi() {
     notebookMode: 'collection',
     evidenceFilter: 'all',
     notebookScroll: 0,
+    notebookVisited: false,
     markHint: true,
     aquariumScene: false,
     aquariumReread: false,
@@ -1081,11 +1082,9 @@ function evidenceToolbarMarkup() {
 
   let note = '';
   if (ui.markHint && filter === 'all' && mode === 'collection') {
-    note = '<p class="ev-note">Отмечайте важное для себя — такие материалы останутся под рукой в «Важном». Это личная отметка, она не влияет на проверку версий.</p>';
+    note = '<p class="ev-note">Отмечайте важное звёздочкой — оно останется в «Важном».</p>';
   } else if (filter === 'important' && importantCount < 2) {
-    const text = importantCount === 0
-      ? 'В подборке важного пока пусто. Материалы можно отметить в общем списке или выбрать для сравнения прямо там.'
-      : 'В подборке пока один материал. Остальные доступны в общем списке.';
+    const text = importantCount === 0 ? 'В подборке пока пусто.' : 'В подборке пока один материал.';
     const action = mode === 'collection'
       ? '<button class="btn btn-secondary btn-small" data-action="ev-filter" data-filter="all">Открыть все материалы</button>'
       : '';
@@ -1150,8 +1149,8 @@ function hintMarkup() {
   }
   const mode = ui.notebookMode === 'compare' ? 'compare' : 'collection';
   const hintText = mode === 'compare'
-    ? 'Выберите два материала — из своей подборки или из всех материалов — и нажмите «Сопоставить». Значимая связь попадёт во вкладку «Выводы» и может открыть новый вопрос.'
-    : 'Отмечайте важное для себя: такие материалы останутся под рукой в «Важном». Отметка — личная и не влияет на проверку версий.';
+    ? 'Выберите два материала и нажмите «Сопоставить».'
+    : 'Отмечайте важное для себя.';
   return `<div class="nb-hint-row">
     <p class="nb-hint">${esc(hintText)}</p>
     <button class="hint-toggle" data-action="toggle-hint">${buttonLabel}</button>
@@ -1463,12 +1462,12 @@ function finalSupportMarkup(final) {
         <button class="hint-toggle" data-action="final-support-important">Показать только важное</button>
       </div>`
     : `<div class="support-source">
-        <p>Сначала показаны материалы, отмеченные вами как важные. Остальные можно добавить из общего списка.</p>
+        <p>Сначала — отмеченные вами материалы.</p>
         <button class="hint-toggle" data-action="final-support-all">Добавить из всех материалов</button>
       </div>`;
 
   const empty = poolIds.length === 0
-    ? '<div class="nb-empty">В подборке важного пока пусто. Добавьте нужные материалы из общего списка — выбор сохранится при переключении.</div>'
+    ? '<div class="nb-empty">В подборке важного пока пусто.</div>'
     : '';
 
   let feedback = '';
@@ -1480,7 +1479,7 @@ function finalSupportMarkup(final) {
     <p class="final-panel-kicker">Шаг 3 из 3</p>
     <h3 class="final-panel-title">На что опирается ваша версия?</h3>
     ${version ? `<div class="final-choice-summary"><span>Ваша версия</span><strong>${esc(version.title)}</strong></div>` : ''}
-    <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов, которые поддерживают именно эту версию. Отметка важного помогает быстрее найти нужное, но не считается доказательством; вы по-прежнему сами выбираете опору.</p>
+    <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов. Отметка важного не считается доказательством.</p>
     ${sourceNote}
     ${empty}
     ${cards ? `<div class="support-list">${cards}</div>` : ''}
@@ -1807,6 +1806,14 @@ function renderOverlay() {
       .querySelectorAll('.overlay, .sheet, .final-layer, .final-shell, .confirm-layer, .confirm-box')
       .forEach((element) => element.classList.add('is-instant'));
   }
+  if (document.body) document.body.classList.toggle('panel-open', Boolean(ui.sheet));
+}
+
+function rememberNotebookScroll() {
+  if (ui.sheet && ui.sheet.type === 'notebook') {
+    const body = document.querySelector('.sheet-body');
+    if (body) ui.notebookScroll = body.scrollTop;
+  }
 }
 
 function renderPreservingScroll({ toTop = false, toBottom = false } = {}) {
@@ -1871,6 +1878,7 @@ function inspectItem(itemId) {
 function askQuestion(questionId) {
   const question = QUESTIONS[questionId];
   if (!question || !isQuestionUnlocked(question)) return;
+  rememberNotebookScroll();
   const wasDraft = draftReady();
   state.asked[questionId] = true;
   const evResults = addEvidenceSet(question.evidence);
@@ -2044,6 +2052,7 @@ function checkSupport() {
 }
 
 function closeSheet() {
+  if (ui.sheet && ui.sheet.type === 'notebook') rememberNotebookScroll();
   if (ui.sheet && ui.sheet.type === 'evidence' && ui.sheet.fromNotebook) {
     ui.sheet = { type: 'notebook' };
     render();
@@ -2111,6 +2120,7 @@ function handleAction(action, element) {
       ui.selected = [];
       ui.pairResult = null;
       ui.notebookTab = 'evidence';
+      ui.notebookVisited = false;
       ui.aquariumScene = false;
       ui.aquariumReread = false;
       ui.notice = null;
@@ -2134,8 +2144,6 @@ function handleAction(action, element) {
       ui.confirm = null;
       ui.aquariumScene = false;
       ui.aquariumReread = false;
-      ui.pairResult = null;
-      ui.selected = [];
       saveState();
       render();
       return;
@@ -2147,6 +2155,7 @@ function handleAction(action, element) {
     case 'go-source': {
       const evidence = EVIDENCE[data.evidence];
       if (!evidence || !evidence.room || !ITEMS[evidence.itemId]) return;
+      rememberNotebookScroll();
       state.room = evidence.room;
       const evResults = {};
       evidenceList(ITEMS[evidence.itemId].evidence).forEach((id) => {
@@ -2163,10 +2172,9 @@ function handleAction(action, element) {
     }
 
     case 'open-ask':
+      rememberNotebookScroll();
       ui.sheet = { type: 'ask', view: 'list', questionId: null };
       ui.confirm = null;
-      ui.selected = [];
-      ui.pairResult = null;
       render();
       return;
 
@@ -2181,25 +2189,41 @@ function handleAction(action, element) {
       scrollTopOf('.sheet-body');
       return;
 
-    case 'open-notebook':
+    case 'open-notebook': {
+      const firstOpen = !ui.notebookVisited;
+      rememberNotebookScroll();
       ui.sheet = { type: 'notebook' };
       ui.confirm = null;
-      ui.notebookTab = 'evidence';
-      ui.notebookMode = 'collection';
-      ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
-      ui.markHint = state.important.length === 0;
-      ui.notebookScroll = 0;
-      ui.selected = [];
-      ui.pairResult = null;
+      if (firstOpen) {
+        ui.notebookTab = 'evidence';
+        ui.notebookMode = 'collection';
+        ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
+        ui.markHint = state.important.length === 0;
+        ui.notebookScroll = 0;
+        ui.selected = [];
+        ui.pairResult = null;
+      }
+      ui.notebookVisited = true;
       render();
+      if (!firstOpen && ui.notebookTab === 'evidence') {
+        const body = document.querySelector('.sheet-body');
+        if (body) body.scrollTop = ui.notebookScroll || 0;
+      }
       return;
+    }
 
-    case 'nb-tab':
+    case 'nb-tab': {
+      if (ui.notebookTab === 'evidence') rememberNotebookScroll();
       ui.notebookTab = ['questions', 'observations'].includes(data.tab) ? data.tab : 'evidence';
-      ui.pairResult = null;
       render();
-      scrollTopOf('.sheet-body');
+      if (ui.notebookTab === 'evidence') {
+        const body = document.querySelector('.sheet-body');
+        if (body) body.scrollTop = ui.notebookScroll || 0;
+      } else {
+        scrollTopOf('.sheet-body');
+      }
       return;
+    }
 
     case 'toggle-hint':
       toggleHint();
@@ -2230,8 +2254,7 @@ function handleAction(action, element) {
     case 'pair-open': {
       const evidenceId = data.evidence;
       if (!EVIDENCE[evidenceId] || !hasEvidence(evidenceId)) return;
-      const body = document.querySelector('.sheet-body');
-      if (body) ui.notebookScroll = body.scrollTop;
+      rememberNotebookScroll();
       ui.sheet = { type: 'evidence', evidenceId, fromNotebook: true };
       render();
       scrollTopOf('.sheet-body');
@@ -2281,11 +2304,11 @@ function handleAction(action, element) {
 
     case 'open-final':
       if (!draftReady() && !state.final.solved) return;
+      rememberNotebookScroll();
       ui.sheet = { type: 'final' };
       ui.confirm = null;
       ui.aquariumScene = false;
       ui.aquariumReread = false;
-      ui.pairResult = null;
       saveState();
       render();
       return;
@@ -2358,6 +2381,7 @@ function handleAction(action, element) {
       ui.notebookMode = 'collection';
       ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
       ui.markHint = state.important.length === 0;
+      ui.notebookVisited = true;
       ui.notebookScroll = 0;
       ui.selected = [];
       ui.pairResult = null;
