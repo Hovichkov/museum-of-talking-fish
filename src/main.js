@@ -12,13 +12,13 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.3.0';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.3.0';
-import { icon, roomGlyph } from './ui-icons.js?v=0.3.0';
+} from './story.js?v=0.4.0';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.4.0';
+import { icon, roomGlyph } from './ui-icons.js?v=0.4.0';
 
-const SAVE_KEY = 'museum-fish-save-v5';
-const SAVE_VERSION = 5;
-const LEGACY_SAVE_KEYS = ['museum-fish-save-v4', 'museum-fish-save-v3'];
+const SAVE_KEY = 'museum-fish-save-v6';
+const SAVE_VERSION = 6;
+const LEGACY_SAVE_KEYS = ['museum-fish-save-v5', 'museum-fish-save-v4', 'museum-fish-save-v3'];
 const OLD_SAVE_KEYS = ['museum-fish-save-v2', 'museum-fish-save-v1'];
 const CORE_MATERIALS = ['death', 'news', 'museum', 'coffee', 'robots', 'izec'];
 const CLOSING_GUIDE_LINE =
@@ -189,6 +189,7 @@ function defaultState() {
     started: false,
     room: 'hall',
     evidence: [],
+    important: [],
     inspected: {},
     asked: {},
     solvedPairs: [],
@@ -205,6 +206,11 @@ function defaultUi() {
     sheet: null,
     confirm: null,
     notebookTab: 'evidence',
+    notebookMode: 'collection',
+    evidenceFilter: 'all',
+    notebookScroll: 0,
+    markHint: true,
+    finalSupportAll: false,
     selected: [],
     pairResult: null,
     expandedEvidence: {},
@@ -262,6 +268,9 @@ function normalizeState(raw, options = {}) {
   base.evidence = legacy
     ? migrateLegacyEvidence(rawEvidence)
     : Array.from(new Set(rawEvidence.filter((id) => Boolean(EVIDENCE[id]))));
+  base.important = Array.isArray(raw.important)
+    ? Array.from(new Set(raw.important.filter((id) => base.evidence.includes(id))))
+    : [];
 
   base.inspected = {};
   if (raw.inspected && typeof raw.inspected === 'object') {
@@ -330,8 +339,8 @@ function loadLegacyState() {
       const rawText = localStorage.getItem(key);
       if (!rawText) continue;
       const raw = JSON.parse(rawText);
-      if (!raw || raw.version !== 4 && raw.version !== 3) continue;
-      const normalized = normalizeState(raw, { legacy: true });
+      if (!raw || ![3, 4, 5].includes(raw.version)) continue;
+      const normalized = normalizeState(raw, { legacy: raw.version < 5 });
       if (normalized) return { state: normalized, version: raw.version };
     } catch (error) {
       // Пробуем следующее старое сохранение.
@@ -374,6 +383,29 @@ function addEvidenceSet(value) {
     results[id] = addEvidence(id);
   });
   return results;
+}
+
+function isImportant(id) {
+  return state.important.includes(id);
+}
+
+function toggleImportant(evidenceId) {
+  if (!hasEvidence(evidenceId)) return;
+  const index = state.important.indexOf(evidenceId);
+  if (index >= 0) state.important.splice(index, 1);
+  else state.important.push(evidenceId);
+  saveState();
+  renderPreservingScroll();
+}
+
+function markButtonMarkup(evidenceId, extraClass = '') {
+  const evidence = EVIDENCE[evidenceId];
+  if (!evidence) return '';
+  const marked = isImportant(evidenceId);
+  return `<button class="mark-btn ${marked ? 'is-on' : ''} ${extraClass}" data-action="toggle-important" data-evidence="${evidenceId}" aria-pressed="${marked}" aria-label="${marked ? 'Убрать отметку важности' : 'Отметить как важное'}: ${esc(evidence.title)}">
+    ${icon('star', 15, 1.9)}
+    <span>${marked ? 'Убрать отметку' : 'Отметить как важное'}</span>
+  </button>`;
 }
 
 function baseDiscoveriesReady() {
@@ -582,12 +614,33 @@ function startMarkup() {
   </main>`;
 }
 
-function hotspotMarkup(item) {
+function roomMarkerMarkup(item, number) {
   const found = Boolean(state.inspected[item.id]);
-  return `<button class="hotspot ${found ? 'is-found' : ''}" style="left:${item.x}%;top:${item.y}%" data-action="inspect" data-item="${item.id}" aria-label="Осмотреть: ${esc(item.title)}">
-    <span class="hotspot-pin">${found ? icon('check', 13, 2.2) : ''}</span>
-    <span class="hotspot-label">${esc(item.label)}</span>
+  return `<button class="room-marker ${found ? 'is-found' : ''}" style="left:${item.x}%;top:${item.y}%" data-action="inspect" data-item="${item.id}" aria-label="Предмет ${number}: ${esc(item.title)}${found ? ', осмотрено' : ''}">
+    <span class="room-marker-num">${number}</span>
+    <span class="room-marker-check" aria-hidden="true">${icon('check', 11, 2.8)}</span>
   </button>`;
+}
+
+function roomItemsMarkup(room) {
+  const rows = room.items
+    .map((id, index) => {
+      const item = ITEMS[id];
+      const found = Boolean(state.inspected[item.id]);
+      return `<button class="room-item ${found ? 'is-found' : ''}" data-action="inspect" data-item="${item.id}">
+        <span class="room-item-num">${index + 1}</span>
+        <span class="room-item-main">
+          <span class="room-item-name">${esc(item.title)}</span>
+          <span class="room-item-state">${found ? 'Осмотрено' : 'Не осмотрено'}</span>
+        </span>
+        <span class="room-item-check" aria-hidden="true">${icon('check', 15, 2.4)}</span>
+      </button>`;
+    })
+    .join('');
+  return `<section class="room-items" aria-label="Предметы комнаты">
+    <p class="room-items-title">Предметы комнаты</p>
+    <div class="room-items-list">${rows}</div>
+  </section>`;
 }
 
 function gameMarkup() {
@@ -602,7 +655,9 @@ function gameMarkup() {
       : '<span class="nav-dot"></span>'
     : '';
   const activeType = ui.sheet ? ui.sheet.type : null;
-  const items = room.items.map((id) => hotspotMarkup(ITEMS[id])).join('');
+  const markers = room.items
+    .map((id, index) => roomMarkerMarkup(ITEMS[id], index + 1))
+    .join('');
 
   const guideText =
     state.final.solved && room.id === 'hall' ? CLOSING_GUIDE_LINE : room.intro;
@@ -620,13 +675,15 @@ function gameMarkup() {
       <section class="room-art-wrap" aria-label="${esc(room.name)}: ${esc(room.subtitle)}">
         <div class="room-art-frame">
           ${roomArt(room.id)}
-          <div class="hotspots">${items}</div>
+          <div class="hotspots">${markers}</div>
         </div>
         <div class="art-caption">
           <span class="art-caption-index">Комната ${roomNumber} из ${ROOM_ORDER.length}</span>
           <span class="art-caption-title">${esc(room.subtitle)}</span>
         </div>
       </section>
+
+      ${roomItemsMarkup(room)}
 
       <section class="guide-card" aria-label="Комментарий экскурсовода">
         ${robotAvatar(46)}
@@ -711,6 +768,7 @@ function rewardMarkup(evidence, result) {
       <p class="reward-kicker">${isNew ? 'Материал добавлен в блокнот' : 'Материал уже в блокноте'}</p>
       <p class="reward-title">${esc(evidence.title)}</p>
       <p class="reward-excerpt">${esc(evidence.excerpt)}</p>
+      ${markButtonMarkup(evidence.id, 'mark-btn-reward')}
     </div>
   </div>`;
 }
@@ -747,6 +805,26 @@ function itemMarkup(sheet) {
   return sheetFrame({
     kicker: `${ROOMS[item.room].name} · осмотр предмета`,
     title: item.title,
+    body,
+    footer
+  });
+}
+
+function evidenceSheetMarkup(sheet) {
+  const evidence = EVIDENCE[sheet.evidenceId];
+  if (!evidence) return '';
+  const body = `<p class="item-prose">${esc(evidence.excerpt)}</p>
+    <div class="ev-detail is-sheet">${esc(evidence.detail)}</div>
+    <div class="evidence-sheet-actions">
+      ${markButtonMarkup(evidence.id)}
+      <button class="ev-more ev-more-wide" data-action="go-source" data-evidence="${evidence.id}">К предмету</button>
+    </div>`;
+  const footer = sheet.fromNotebook
+    ? '<button class="btn btn-primary btn-block" data-action="close-sheet">Назад к блокноту</button>'
+    : '<button class="btn btn-primary btn-block" data-action="close-sheet">Понятно</button>';
+  return sheetFrame({
+    kicker: `Материал · ${evidence.sourceName}`,
+    title: evidence.title,
     body,
     footer
   });
@@ -924,27 +1002,99 @@ function deductionMarkup() {
 function evidenceCardMarkup(evidence) {
   const selectedIndex = ui.selected.indexOf(evidence.id);
   const selected = selectedIndex >= 0;
-  const foundIndex = state.evidence.indexOf(evidence.id);
-  const number = selected ? String(selectedIndex + 1) : String(foundIndex + 1).padStart(2, '0');
+  const marked = isImportant(evidence.id);
   const expanded = Boolean(ui.expandedEvidence[evidence.id]);
-  const kindLabel = KIND_LABELS[evidence.kind] || 'Материал';
+  const compareMode = ui.notebookMode === 'compare';
 
-  return `<article class="ev-card kind-${evidence.kind} ${selected ? 'is-selected' : ''}">
-    <button class="ev-select" data-action="toggle-select" data-evidence="${evidence.id}" aria-pressed="${selected}" aria-label="Выбрать материал: ${esc(evidence.title)}">
-      <span class="ev-num">${number}</span>
-      <span class="ev-kind kind-${evidence.kind}">${esc(kindLabel)}</span>
-      <span class="ev-title">${esc(evidence.title)}</span>
-      <span class="ev-excerpt">${esc(evidence.excerpt)}</span>
-    </button>
-    <div class="ev-meta">
-      <span class="ev-source">${esc(evidence.sourceName)}</span>
-      <div class="ev-actions">
-        <button class="ev-more" data-action="go-source" data-evidence="${evidence.id}">К источнику</button>
-        <button class="ev-more" data-action="toggle-detail" data-evidence="${evidence.id}" aria-expanded="${expanded}">${expanded ? 'Свернуть' : 'Подробнее'}</button>
-      </div>
+  return `<article class="ev-card ev-compact kind-${evidence.kind} ${selected ? 'is-selected' : ''} ${marked ? 'is-important' : ''}">
+    <div class="ev-compact-main">
+      <p class="ev-title">${esc(evidence.title)}</p>
+      <p class="ev-source">${esc(evidence.sourceName)}</p>
+      <p class="ev-excerpt">${esc(evidence.excerpt)}</p>
+    </div>
+    <div class="ev-controls">
+      ${markButtonMarkup(evidence.id, 'ev-mark')}
+      ${compareMode ? `<button class="ev-choose ${selected ? 'is-picked' : ''}" data-action="toggle-select" data-evidence="${evidence.id}" aria-pressed="${selected}">
+        <span class="ev-choose-num">${selected ? selectedIndex + 1 : ''}</span>
+        <span>${selected ? `Выбрано: ${selectedIndex + 1}` : 'Выбрать для сравнения'}</span>
+      </button>` : ''}
+      <button class="ev-more" data-action="toggle-detail" data-evidence="${evidence.id}" aria-expanded="${expanded}">${expanded ? 'Свернуть текст' : 'Полный текст'}</button>
+      <button class="ev-more" data-action="go-source" data-evidence="${evidence.id}">К предмету</button>
     </div>
     ${expanded ? `<div class="ev-detail">${esc(evidence.detail)}</div>` : ''}
   </article>`;
+}
+
+function evidenceToolbarMarkup() {
+  const mode = ui.notebookMode === 'compare' ? 'compare' : 'collection';
+  const filter = ui.evidenceFilter === 'important' ? 'important' : 'all';
+  const importantCount = state.important.length;
+  const total = state.evidence.length;
+  const controls = `<div class="ev-toolbar">
+    <div class="ev-modes" role="tablist" aria-label="Режим работы с материалами">
+      <button class="ev-mode ${mode === 'collection' ? 'is-active' : ''}" data-action="ev-mode" data-mode="collection" role="tab" aria-selected="${mode === 'collection'}">Подборка</button>
+      <button class="ev-mode ${mode === 'compare' ? 'is-active' : ''}" data-action="ev-mode" data-mode="compare" role="tab" aria-selected="${mode === 'compare'}">Сопоставление</button>
+    </div>
+    <div class="ev-filters" role="tablist" aria-label="Какие материалы показывать">
+      <button class="ev-filter ${filter === 'important' ? 'is-active' : ''}" data-action="ev-filter" data-filter="important" role="tab" aria-selected="${filter === 'important'}">Важное <span class="ev-filter-count">${importantCount}</span></button>
+      <button class="ev-filter ${filter === 'all' ? 'is-active' : ''}" data-action="ev-filter" data-filter="all" role="tab" aria-selected="${filter === 'all'}">Все материалы <span class="ev-filter-count">${total}</span></button>
+    </div>
+  </div>`;
+
+  let note = '';
+  if (ui.markHint && filter === 'all' && mode === 'collection') {
+    note = '<p class="ev-note">Отмечайте важное для себя — такие материалы останутся под рукой в «Важном». Это личная отметка, она не влияет на проверку версий.</p>';
+  } else if (filter === 'important' && importantCount < 2) {
+    const text = importantCount === 0
+      ? 'В подборке важного пока пусто. Материалы можно отметить в общем списке или выбрать для сравнения прямо там.'
+      : 'В подборке пока один материал. Остальные доступны в общем списке.';
+    const action = mode === 'collection'
+      ? '<button class="btn btn-secondary btn-small" data-action="ev-filter" data-filter="all">Открыть все материалы</button>'
+      : '';
+    note = `<div class="ev-note ev-note-action"><p>${text}</p>${action}</div>`;
+  }
+  return controls + note;
+}
+
+function pairFooterMarkup() {
+  const count = ui.selected.length;
+  const filter = ui.evidenceFilter === 'important' ? 'important' : 'all';
+  const nextEmpty = count;
+  const slots = [0, 1]
+    .map((index) => {
+      const id = ui.selected[index];
+      const evidence = id ? EVIDENCE[id] : null;
+      if (evidence) {
+        return `<div class="pair-slot is-filled">
+          <span class="pair-slot-num">${index + 1}</span>
+          <button class="pair-slot-title" data-action="pair-open" data-evidence="${evidence.id}"><span>${esc(evidence.title)}</span>${icon('eye', 14)}</button>
+          <button class="pair-slot-remove" data-action="pair-remove" data-index="${index}" aria-label="Убрать из пары: ${esc(evidence.title)}">${icon('close', 14)}</button>
+        </div>`;
+      }
+      if (
+        filter === 'important' &&
+        state.important.length < 2 &&
+        index === nextEmpty
+      ) {
+        return `<div class="pair-slot is-empty">
+          <span class="pair-slot-num">${index + 1}</span>
+          <button class="pair-slot-all" data-action="ev-filter" data-filter="all">Открыть все материалы</button>
+        </div>`;
+      }
+      return `<div class="pair-slot is-empty">
+        <span class="pair-slot-num">${index + 1}</span>
+        <span class="pair-slot-empty">${index === 0 ? 'Первый материал' : 'Второй материал'}</span>
+      </div>`;
+    })
+    .join('');
+
+  return `<div class="pair-footer">
+    <div class="pair-tray" aria-label="Выбранная пара">${slots}</div>
+    <div class="nb-footer pair-actions">
+      <div class="nb-selection">Выбрано: <strong>${count}</strong> из 2</div>
+      <button class="btn btn-primary" data-action="compare" ${count === 2 ? '' : 'disabled'}>Сопоставить</button>
+    </div>
+  </div>`;
 }
 
 function hintMarkup() {
@@ -960,8 +1110,12 @@ function hintMarkup() {
       ${active > 1 ? `<p class="hint-kicker hint-kicker-second">Конкретнее</p><p class="hint-text">${esc(hint.specific)}</p>` : ''}
     </div>`;
   }
+  const mode = ui.notebookMode === 'compare' ? 'compare' : 'collection';
+  const hintText = mode === 'compare'
+    ? 'Выберите два материала — из своей подборки или из всех материалов — и нажмите «Сопоставить». Значимая связь попадёт во вкладку «Выводы» и может открыть новый вопрос.'
+    : 'Отмечайте важное для себя: такие материалы останутся под рукой в «Важном». Отметка — личная и не влияет на проверку версий.';
   return `<div class="nb-hint-row">
-    <p class="nb-hint">Выберите два материала и нажмите «Сопоставить». Значимая связь попадёт во вкладку «Выводы» и может открыть новый вопрос.</p>
+    <p class="nb-hint">${esc(hintText)}</p>
     <button class="hint-toggle" data-action="toggle-hint">${buttonLabel}</button>
   </div>${box}`;
 }
@@ -1001,6 +1155,8 @@ function notebookMarkup() {
   const evidenceCount = state.evidence.length;
   const unlocked = availableQuestions();
   const tab = ['questions', 'observations'].includes(ui.notebookTab) ? ui.notebookTab : 'evidence';
+  const mode = ui.notebookMode === 'compare' ? 'compare' : 'collection';
+  const filter = ui.evidenceFilter === 'important' ? 'important' : 'all';
 
   let body = `<div class="nb-tabs" role="tablist" aria-label="Разделы блокнота">
     <button class="nb-tab ${tab === 'evidence' ? 'is-active' : ''}" data-action="nb-tab" data-tab="evidence" role="tab" aria-selected="${tab === 'evidence'}">Материалы</button>
@@ -1012,11 +1168,19 @@ function notebookMarkup() {
 
   if (tab === 'evidence') {
     body += deductionMarkup();
-    body += hintMarkup();
     if (evidenceCount === 0) {
-      body += '<div class="nb-empty">Материалов пока нет. Осмотрите предметы в комнатах: подписанные точки на иллюстрациях открывают описание и источник.</div>';
+      body += '<div class="nb-empty">Материалов пока нет. Осмотрите предметы в комнатах: маркеры на иллюстрациях и список под ней открывают описание и источник.</div>';
     } else {
-      body += `<div class="ev-list">${state.evidence.map((id) => evidenceCardMarkup(EVIDENCE[id])).join('')}</div>`;
+      body += evidenceToolbarMarkup();
+      body += hintMarkup();
+      const visibleIds = filter === 'important'
+        ? state.evidence.filter((id) => state.important.includes(id))
+        : state.evidence.slice();
+      if (visibleIds.length === 0) {
+        body += '<div class="nb-empty">В подборке пока пусто. Отметьте материалы в общем списке — здесь появятся только они.</div>';
+      } else {
+        body += `<div class="ev-list">${visibleIds.map((id) => evidenceCardMarkup(EVIDENCE[id])).join('')}</div>`;
+      }
     }
   } else if (tab === 'questions') {
     body += '<p class="nb-hint">Здесь собраны вопросы, которые вы уже можете задать iZec 2. Новые появляются после значимых сопоставлений и находок.</p>';
@@ -1032,12 +1196,8 @@ function notebookMarkup() {
   }
 
   let footer = '';
-  if (tab === 'evidence') {
-    const count = ui.selected.length;
-    footer = `<div class="nb-footer">
-      <div class="nb-selection">Выбрано: <strong>${count}</strong> из 2</div>
-      <button class="btn btn-primary" data-action="compare" ${count === 2 ? '' : 'disabled'}>Сопоставить</button>
-    </div>`;
+  if (tab === 'evidence' && evidenceCount > 0 && mode === 'compare') {
+    footer = pairFooterMarkup();
   }
 
   return sheetFrame({ kicker: 'Материалы дела', title: 'Блокнот', body, footer });
@@ -1061,8 +1221,9 @@ function menuMarkup() {
 
 function helpMarkup() {
   const steps = [
-    'Нажимайте на подписанные предметы в комнатах. Каждый осмотренный предмет добавляет материал в блокнот и показывает свой источник.',
-    'В блокноте выбирайте два материала и нажимайте «Сопоставить». Значимая связь сохраняется во вкладке «Выводы» и может открыть уточняющий вопрос.',
+    'Нажимайте на номерные маркеры на иллюстрации или на строки списка предметов — они открывают один и тот же экран осмотра. Каждый осмотренный предмет добавляет материал в блокнот.',
+    'В блокноте отмечайте важное для себя в «Подборке». Это личная отметка: она помогает держать нужное под рукой и не влияет на проверку версий.',
+    'В режиме «Сопоставление» выберите два материала — из подборки или из всех материалов — и нажмите «Сопоставить». Значимая связь сохраняется во вкладке «Выводы» и может открыть уточняющий вопрос.',
     'В разделе «Спросить iZec» задавайте открытые вопросы. iZec 2 отвечает только в пределах вопроса и не заменяет экспертизу.',
     'Когда собраны основные материалы, в блокноте появляется реконструкция. Сначала отметьте установленное, затем выберите версию и материалы, которые её поддерживают. Завершённую реконструкцию можно пересмотреть.'
   ];
@@ -1238,7 +1399,10 @@ function finalVersionMarkup(final) {
 function finalSupportMarkup(final) {
   const version = FINAL.versions.find((entry) => entry.id === final.versionId);
   const limits = supportLimits(final.versionId);
-  const cards = state.evidence
+  const showAll = Boolean(ui.finalSupportAll);
+  const importantIds = state.evidence.filter((id) => state.important.includes(id));
+  const poolIds = showAll ? state.evidence.slice() : importantIds;
+  const cards = poolIds
     .map((id) => {
       const evidence = EVIDENCE[id];
       const index = final.support.indexOf(id);
@@ -1255,6 +1419,20 @@ function finalSupportMarkup(final) {
     })
     .join('');
 
+  const sourceNote = showAll
+    ? `<div class="support-source">
+        <p>Показаны все материалы.</p>
+        <button class="hint-toggle" data-action="final-support-important">Показать только важное</button>
+      </div>`
+    : `<div class="support-source">
+        <p>Сначала показаны материалы, отмеченные вами как важные. Остальные можно добавить из общего списка.</p>
+        <button class="hint-toggle" data-action="final-support-all">Добавить из всех материалов</button>
+      </div>`;
+
+  const empty = poolIds.length === 0
+    ? '<div class="nb-empty">В подборке важного пока пусто. Добавьте нужные материалы из общего списка — выбор сохранится при переключении.</div>'
+    : '';
+
   let feedback = '';
   if (final.supportFeedback && !final.supportFeedback.ok) {
     feedback = boundFeedback(final.supportFeedback, 'support');
@@ -1264,8 +1442,10 @@ function finalSupportMarkup(final) {
     <p class="final-panel-kicker">Шаг 3 из 3</p>
     <h3 class="final-panel-title">На что опирается ваша версия?</h3>
     ${version ? `<div class="final-choice-summary"><span>Ваша версия</span><strong>${esc(version.title)}</strong></div>` : ''}
-    <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов, которые поддерживают именно эту версию. Не все подходящие материалы обязательны; важно, чтобы каждый выбранный работал на версию, а не просто описывал обстановку.</p>
-    <div class="support-list">${cards}</div>
+    <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов, которые поддерживают именно эту версию. Отметка важного помогает быстрее найти нужное, но не считается доказательством; вы по-прежнему сами выбираете опору.</p>
+    ${sourceNote}
+    ${empty}
+    ${cards ? `<div class="support-list">${cards}</div>` : ''}
     ${feedback}
   </div>`;
 }
@@ -1569,6 +1749,7 @@ function overlayHtml() {
     else if (sheet.type === 'ask') html += sheet.view === 'answer' ? askAnswerMarkup(sheet) : askListMarkup();
     else if (sheet.type === 'notebook') html += notebookMarkup();
     else if (sheet.type === 'item') html += itemMarkup(sheet);
+    else if (sheet.type === 'evidence') html += evidenceSheetMarkup(sheet);
     else if (sheet.type === 'menu') html += menuMarkup();
     else if (sheet.type === 'help') html += helpMarkup();
     else if (sheet.type === 'final') html += finalMarkup();
@@ -1687,8 +1868,7 @@ function compareSelected() {
       text: `«${firstEvidence ? firstEvidence.title : 'Один материал'}» и «${secondEvidence ? secondEvidence.title : 'другой материал'}» пока не складываются в отдельное наблюдение. Это не ошибка: материалы остаются в блокноте, и к ним можно вернуться.`
     };
     ui.selected = [];
-    render();
-    scrollTopOf('.sheet-body');
+    renderPreservingScroll();
     return;
   }
 
@@ -1704,8 +1884,7 @@ function compareSelected() {
     alreadySolved
   };
   ui.selected = [];
-  render();
-  scrollTopOf('.sheet-body');
+  renderPreservingScroll();
   if (!alreadySolved) {
     const discoveryMessage = discoveryToast(newly);
     if (discoveryMessage) showToast(discoveryMessage);
@@ -1772,6 +1951,7 @@ function checkVersion() {
   final.step = 3;
   final.support = final.support.filter((id) => hasEvidence(id)).slice(0, 4);
   final.supportFeedback = null;
+  ui.finalSupportAll = false;
   saveState();
   render();
   scrollTopOf('.final-body');
@@ -1825,6 +2005,13 @@ function checkSupport() {
 }
 
 function closeSheet() {
+  if (ui.sheet && ui.sheet.type === 'evidence' && ui.sheet.fromNotebook) {
+    ui.sheet = { type: 'notebook' };
+    render();
+    const body = document.querySelector('.sheet-body');
+    if (body && typeof ui.notebookScroll === 'number') body.scrollTop = ui.notebookScroll;
+    return;
+  }
   ui.sheet = null;
   ui.confirm = null;
   saveState();
@@ -1923,8 +2110,7 @@ function handleAction(action, element) {
         evResults[id] = 'already';
       });
       ui.sheet = { type: 'item', itemId: evidence.itemId, evResults };
-      ui.selected = [];
-      ui.pairResult = null;
+      ui.confirm = null;
       saveState();
       render();
       scrollTopOf('.sheet-body');
@@ -1954,6 +2140,10 @@ function handleAction(action, element) {
       ui.sheet = { type: 'notebook' };
       ui.confirm = null;
       ui.notebookTab = 'evidence';
+      ui.notebookMode = 'collection';
+      ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
+      ui.markHint = state.important.length === 0;
+      ui.notebookScroll = 0;
       ui.selected = [];
       ui.pairResult = null;
       render();
@@ -1970,6 +2160,51 @@ function handleAction(action, element) {
       toggleHint();
       return;
 
+    case 'ev-mode':
+      ui.notebookMode = data.mode === 'compare' ? 'compare' : 'collection';
+      renderPreservingScroll();
+      return;
+
+    case 'ev-filter':
+      ui.evidenceFilter = data.filter === 'important' ? 'important' : 'all';
+      renderPreservingScroll();
+      return;
+
+    case 'toggle-important':
+      toggleImportant(data.evidence);
+      return;
+
+    case 'pair-remove': {
+      const index = Number(data.index);
+      if (!Number.isInteger(index) || index < 0 || index >= ui.selected.length) return;
+      ui.selected.splice(index, 1);
+      renderPreservingScroll();
+      return;
+    }
+
+    case 'pair-open': {
+      const evidenceId = data.evidence;
+      if (!EVIDENCE[evidenceId] || !hasEvidence(evidenceId)) return;
+      const body = document.querySelector('.sheet-body');
+      if (body) ui.notebookScroll = body.scrollTop;
+      ui.sheet = { type: 'evidence', evidenceId, fromNotebook: true };
+      render();
+      scrollTopOf('.sheet-body');
+      return;
+    }
+
+    case 'final-support-all':
+      if (state.final.solved || state.final.step !== 3) return;
+      ui.finalSupportAll = true;
+      renderPreservingScroll();
+      return;
+
+    case 'final-support-important':
+      if (state.final.solved || state.final.step !== 3) return;
+      ui.finalSupportAll = false;
+      renderPreservingScroll();
+      return;
+
     case 'toggle-select': {
       const evidenceId = data.evidence;
       if (!hasEvidence(evidenceId)) return;
@@ -1979,7 +2214,7 @@ function handleAction(action, element) {
       } else if (ui.selected.length < 2) {
         ui.selected.push(evidenceId);
       } else {
-        showToast('В блокноте можно выбрать только два материала. Снимите выбор с одного из них.');
+        showToast('В паре уже два материала. Уберите один из них кнопкой × в выбранной паре.');
         return;
       }
       ui.pairResult = null;
@@ -2046,6 +2281,7 @@ function handleAction(action, element) {
       state.final.step = 1;
       state.final.establishedFeedback = null;
       state.final.supportFeedback = null;
+      ui.finalSupportAll = false;
       saveState();
       render();
       scrollTopOf('.final-body');
@@ -2070,6 +2306,10 @@ function handleAction(action, element) {
     case 'gate-notebook':
       ui.sheet = { type: 'notebook' };
       ui.notebookTab = 'evidence';
+      ui.notebookMode = 'collection';
+      ui.evidenceFilter = state.important.length > 0 ? 'important' : 'all';
+      ui.markHint = state.important.length === 0;
+      ui.notebookScroll = 0;
       ui.selected = [];
       ui.pairResult = null;
       ui.confirm = null;
@@ -2168,11 +2408,13 @@ function init() {
   }
   ui = defaultUi();
   if (migrated) {
+    const sourceVersion = legacyVersion === 3 ? '0.2.0' : legacyVersion === 4 ? '0.2.1–0.2.2' : '0.3.0';
+    const collectionNote = state.important.length === 0 ? ' Подборка важного пока пуста.' : '';
     ui.notice = {
       title: `Версия ${VERSION}`,
       text: state.final.solved
-        ? 'Прогресс сохранён. Прежняя реконструкция осталась в силе; её можно пересмотреть в блокноте.'
-        : `Прогресс версии ${legacyVersion === 3 ? '0.2.0' : '0.2.1–0.2.2'} сохранён. Расследование продолжается с того же места.`
+        ? `Прогресс сохранён. Прежняя реконструкция осталась в силе; её можно пересмотреть в блокноте.${collectionNote}`
+        : `Прогресс версии ${sourceVersion} сохранён. Расследование продолжается с того же места.${collectionNote}`
     };
   } else if (!hasSave && hadObsolete) {
     ui.notice = {
