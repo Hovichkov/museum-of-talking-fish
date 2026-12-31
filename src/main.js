@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.6.7';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.7';
-import { icon, roomGlyph } from './ui-icons.js?v=0.6.7';
+} from './story.js?v=0.6.8';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.8';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.8';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -167,7 +167,7 @@ function versionCardText(version) {
       return 'Рыба могла сама исполнить решение, приписанное ей документом.';
     case 'version_unknown':
       return hasEvidence('jibi_final')
-        ? 'Документ, приписываемый Джиби, приписывает ей решение о смерти, но способ и исполнитель не установлены.'
+        ? 'Документ, приписываемый Джиби, называет её решение о смерти, но исполнитель и способ не установлены.'
         : 'Собранные материалы не позволяют уверенно назвать исполнителя и способ отравления.';
     default:
       return version.text || '';
@@ -176,10 +176,19 @@ function versionCardText(version) {
 
 function accessSentences(support) {
   const has = (id) => support.includes(id);
+  if (has('butler') && has('coffee')) {
+    return [
+      'Прежде он служил в доме дворецким и подавал профессору еду и кофе; выпил ли профессор именно принесённую утром чашку, не установлено.'
+    ];
+  }
+  if (has('butler')) return ['Прежде он служил в доме дворецким и подавал профессору еду и кофе.'];
+  if (has('coffee')) {
+    return ['Он приносил профессору утренний кофе; выпил ли профессор именно эту чашку, не установлено.'];
+  }
   const parts = [];
-  if (has('butler')) parts.push('Прежде он служил в доме дворецким и подавал профессору еду и кофе.');
-  if (has('coffee')) parts.push('Он приносил профессору утренний кофе; выпил ли профессор именно эту чашку, не установлено.');
-  if (parts.length === 0) {
+  if (hasEvidence('butler') && hasEvidence('coffee')) {
+    parts.push('Прежде он служил в доме дворецким и подавал профессору еду и кофе.');
+  } else {
     if (hasEvidence('butler')) parts.push('Прежде он служил в доме дворецким.');
     if (hasEvidence('coffee')) parts.push('Он приносил профессору утренний кофе.');
   }
@@ -217,7 +226,7 @@ function verdictTexts(versionId, final) {
     return { summary: parts.join(' '), gap };
   }
   if (versionId === 'version_izec_history') {
-    const parts = ['Вы склоняетесь к тому, что iZec 2 убил профессора и мог повлиять на историю, приписываемую Джиби.'];
+    const parts = ['Вы склоняетесь к тому, что iZec 2 убил профессора и мог повлиять на документ, приписываемый Джиби.'];
     parts.push(...accessSentences(support));
     parts.push(...motiveSentences(support));
     const knowsGaps = has('gaps') || hasEvidence('gaps');
@@ -225,24 +234,24 @@ function verdictTexts(versionId, final) {
       parts.push('По словам iZec 2, он передал музею готовые фрагменты документа и помог расположить их в экспозиции.');
       parts.push(
         knowsGaps
-          ? 'Доступ к компьютеру и пропуски в документе оставляют открытым вопрос, правился ли текст.'
+          ? 'Доступ к компьютеру и пропуски в тексте оставляют открытым вопрос, правился ли он.'
           : 'Доступ к компьютеру оставляет открытым вопрос, правился ли текст.'
       );
     } else if (state.asked && state.asked.q_files) {
       parts.push('По словам iZec 2, доступ к компьютеру у него был; что сохранилось на диске после смерти профессора, он не проверял.');
       parts.push(
         knowsGaps
-          ? 'Пропуски в документе дают повод подозревать вмешательство, но не показывают, что именно изменено.'
+          ? 'Пропуски в тексте дают повод подозревать вмешательство, но не показывают, что именно изменено.'
           : 'Доступ к компьютеру даёт повод подозревать вмешательство, но не показывает, что именно изменено.'
       );
     } else {
       parts.push(
         knowsGaps
-          ? 'Доступ к компьютеру и пропуски в документе дают повод подозревать вмешательство, но не показывают, что именно изменено.'
+          ? 'Доступ к компьютеру и пропуски в тексте дают повод подозревать вмешательство, но не показывают, что именно изменено.'
           : 'Доступ к компьютеру даёт повод подозревать вмешательство, но не показывает, что именно изменено.'
       );
     }
-    parts.push('Документ, приписываемый Джиби, мог направить внимание на рыбу.');
+    parts.push('Этот текст мог направить внимание на рыбу.');
     if (hasEvidence('death') || has('death')) parts.push('Установлено отравление ядом животного происхождения.');
     parts.push('Убийство могло освободить iZec 2 от подчинения.');
     return {
@@ -251,10 +260,9 @@ function verdictTexts(versionId, final) {
     };
   }
   if (versionId === 'version_robot_help') {
-    const parts = ['Вы склоняетесь к тому, что iZec 2 помог Джиби выполнить решение, приписанное ей документом.'];
-    parts.push('В документе сказано, что Джиби считала профессора достойным смерти; это приписанное ей решение, а не доказанная просьба к роботу.');
+    const parts = ['Вы склоняетесь к тому, что iZec 2 помог Джиби выполнить решение, записанное в документе, приписываемом ей: Джиби считала профессора достойным смерти.'];
     if (has('jibi_dreams')) {
-      parts.push('Слова о домашнем роботе, похожем на Джиби, говорят о её отношении к нему, но не о просьбе убить профессора.');
+      parts.push('В другой части говорится, что домашний робот похож на Джиби и ничего от неё не требует.');
     }
     if (has('robots')) {
       parts.push('Возможный мотив робота — опасение повторить судьбу стёртого предшественника.');
@@ -265,18 +273,18 @@ function verdictTexts(versionId, final) {
     }
     return {
       summary: parts.join(' '),
-      gap: 'Не доказано, что Джиби просила iZec 2 убить профессора: документ лишь приписывает ей решение.'
+      gap: 'Не доказано, что Джиби просила iZec 2 убить профессора.'
     };
   }
   if (versionId === 'version_dzhbi') {
     const parts = ['Вы склоняетесь к тому, что профессора убила Джиби.'];
-    parts.push('В документе сказано, что она считала профессора достойным смерти; это суждение, а не признание в убийстве.');
+    parts.push('В документе, приписываемом Джиби, сказано, что она считала профессора достойным смерти; это суждение, а не признание в убийстве.');
     if (has('passage')) parts.push('Тоннель соединяет аквариум кабинета с океаном.');
     if (has('tox')) parts.push('Яд не из домашних аквариумов допускает океанское происхождение.');
     if (has('death')) parts.push('Установлено отравление ядом животного происхождения.');
     return {
       summary: parts.join(' '),
-      gap: 'Не доказано, что Джиби действительно совершила убийство: документ приписывает ей решение, но не описывает исполнение.'
+      gap: 'Не доказано, что Джиби действительно совершила убийство: записанное суждение не описывает исполнение.'
     };
   }
   if (versionId === 'version_unknown') {
@@ -290,7 +298,7 @@ function verdictTexts(versionId, final) {
         gap: 'Кто и когда дал профессору яд, установить не удалось.'
       };
     }
-    const parts = ['Документ, приписываемый Джиби, приписывает ей решение о смерти, но исполнитель и способ не установлены.'];
+    const parts = ['Документ, приписываемый Джиби, называет её решение о смерти, но исполнитель и способ не установлены.'];
     const reliability = [];
     if (has('gaps')) reliability.push('в тексте есть пропуски');
     if (has('computer_access')) reliability.push('доступ к компьютеру был у iZec 2');
@@ -844,6 +852,7 @@ function isQuestionUnlocked(question) {
   const requires = question.requires || {};
   if (requires.always) return true;
   if (requires.evidence) return hasEvidence(requires.evidence);
+  if (requires.question) return Boolean(state.asked[requires.question]);
   if (requires.pair) return state.solvedPairs.includes(canonicalPairKey(requires.pair));
   return false;
 }
@@ -1261,7 +1270,7 @@ function roomsMarkup() {
     </button>`;
   }).join('');
 
-  const body = `<p class="sheet-lead">Вы можете вернуться в любую комнату. Осмотренные предметы и найденные материалы сохраняются.</p><div class="room-list">${cards}</div>`;
+  const body = `<p class="sheet-lead">В любую комнату можно вернуться. Осмотренные предметы и найденные материалы сохраняются.</p><div class="room-list">${cards}</div>`;
   return sheetFrame({ kicker: 'Дом-музей', title: 'Комнаты', body });
 }
 
@@ -1289,8 +1298,7 @@ function askListMarkup() {
   const note = remaining > 0
     ? 'Новые вопросы появятся, когда материалы в блокноте сложатся в вопрос или откроется новый документ.'
     : 'Других вопросов, которые можно открыть, пока нет.';
-  const body = `<p class="sheet-lead">iZec 2 вежлив и точен, но отвечает только в пределах заданного вопроса. Он не свидетельствует о том, чего не видел, и не заменяет экспертизу.</p>
-    <div class="question-list">${list}</div>
+  const body = `<div class="question-list">${list}</div>
     <p class="question-empty">${note}</p>`;
   return sheetFrame({ kicker: 'Экскурсовод', title: 'Спросить iZec 2', body });
 }
@@ -1602,7 +1610,6 @@ function notebookMarkup() {
       }
     }
   } else if (tab === 'questions') {
-    body += '<p class="nb-hint">Здесь собраны вопросы, которые вы уже можете задать iZec 2. Новые появляются после значимых сопоставлений и находок.</p>';
     if (unlocked.length === 0) {
       body += '<div class="nb-empty">Открытых вопросов пока нет.</div>';
     } else {
@@ -1628,29 +1635,29 @@ function notebookMarkup() {
 
 function menuMarkup() {
   const body = `<div class="menu-list">
-    <button class="menu-item" data-action="open-help">${icon('info', 22)}<span>Как играть</span></button>
+    <button class="menu-item" data-action="open-help">${icon('info', 22)}<span>О посещении</span></button>
     <button class="menu-item" data-action="go-start">${icon('rooms', 22)}<span>На стартовый экран</span></button>
     <button class="menu-item" data-action="confirm-new-game">${icon('restart', 22)}<span>Начать новую игру</span></button>
     <button class="menu-item" data-action="close-sheet">${icon('chevron-left', 22)}<span>Вернуться в музей</span></button>
   </div>
-  <p class="menu-note">${storageFailed ? 'Запись прогресса сейчас недоступна. Пока вкладка открыта, можно продолжать.' : 'Прогресс сохраняется на устройстве автоматически. Новая игра начинается только после подтверждения.'}</p>
+  <p class="menu-note">${storageFailed ? 'Запись прогресса сейчас недоступна. Пока вкладка открыта, можно продолжать.' : 'Прогресс сохраняется на этом устройстве. Новая игра начинается после подтверждения.'}</p>
   <p class="menu-version">Версия ${esc(VERSION)} · сюжетное обновление</p>`;
   return sheetFrame({ kicker: 'Пауза', title: 'Меню', body });
 }
 
 function helpMarkup() {
   const steps = [
-    'Нажимайте на номерные маркеры на иллюстрации или на строки списка предметов — они открывают один и тот же экран осмотра. Каждый осмотренный предмет добавляет материал в блокнот.',
-    'В блокноте отмечайте важное для себя в «Подборке». Это личная отметка: она помогает держать нужное под рукой и не влияет на проверку версий.',
-    'В режиме «Сопоставление» выберите два материала — из подборки или из всех материалов — и нажмите «Сопоставить». Значимая связь сохраняется во вкладке «Выводы» и может открыть уточняющий вопрос.',
-    'В разделе «Спросить iZec» задавайте открытые вопросы. iZec 2 отвечает только в пределах вопроса и не заменяет экспертизу.',
-    'Когда собраны основные материалы, в блокноте появляется реконструкция. Сначала отметьте установленное, затем выберите версию и материалы, которые её поддерживают. Завершённую реконструкцию можно пересмотреть.'
+    'Номерные маркеры на иллюстрации и строки списка открывают осмотр предмета. Осмотренные предметы пополняют блокнот.',
+    'Отметка «Важное» в блокноте — личная: она помогает держать нужное под рукой и не влияет на проверку версий.',
+    'В «Сопоставлении» выберите два материала и нажмите «Сопоставить». Наблюдение сохранится во вкладке «Выводы» и может открыть вопрос.',
+    'В разделе «Спросить iZec» можно задать вопрос экскурсоводу.',
+    'Когда собраны основные материалы, в блокноте появляется реконструкция: отметьте установленное, выберите версию и её основания. Реконструкцию можно пересмотреть.'
   ];
   const body = `<div class="help-list">${steps
     .map((text, index) => `<div class="help-step"><div class="help-num">${index + 1}</div><p class="help-text">${esc(text)}</p></div>`)
     .join('')}</div>`;
   const footer = '<button class="btn btn-secondary btn-block" data-action="open-menu">Назад в меню</button>';
-  return sheetFrame({ kicker: 'Как играть', title: 'Правила осмотра', body, footer });
+  return sheetFrame({ kicker: 'Посетителю', title: 'Во время осмотра', body, footer });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1673,7 +1680,7 @@ function feedbackMarkup(title, text, items = [], ok = false) {
 }
 
 function finalStepsMarkup(step) {
-  const labels = ['Установлено', 'Версия', 'Опора'];
+  const labels = ['Установлено', 'Версия', 'Основания'];
   return `<div class="final-steps" aria-hidden="true">${labels
     .map((label, index) => {
       const number = index + 1;
@@ -1959,7 +1966,7 @@ function finalEstablishedMarkup(final) {
   return `<div class="final-panel">
     <p class="final-panel-kicker">Шаг 1 из 3</p>
     <h3 class="final-panel-title">Что действительно установлено?</h3>
-    <p class="final-panel-text">Отметьте только утверждения, подтверждённые найденными материалами. Правдоподобные, но недоказанные утверждения отмечать не нужно: в них уже содержится версия.</p>
+    <p class="final-panel-text">Отметьте то, что подтверждено найденными материалами.</p>
     <div class="choice-list">${cards}</div>
     <div class="order-actions">
       <button class="btn btn-primary btn-block" data-action="check-established" ${final.established.length >= 2 ? '' : 'disabled'}>${buttonLabel}</button>
@@ -1992,7 +1999,7 @@ function finalVersionMarkup(final) {
     <p class="final-panel-text">Ни одна из версий не является доказанным приговором. Выберите ту, которая лучше всего объясняет собранные материалы; на следующем шаге вы укажете её опору.</p>
     <div class="choice-list">${cards}</div>
     <div class="order-actions">
-      <button class="btn btn-primary btn-block" data-action="check-version" ${final.versionId ? '' : 'disabled'}>Продолжить к опоре</button>
+      <button class="btn btn-primary btn-block" data-action="check-version" ${final.versionId ? '' : 'disabled'}>Выбрать материалы</button>
     </div>
   </div>`;
 }
@@ -2079,7 +2086,7 @@ function finalSupportMarkup(final) {
       <button class="btn btn-ghost btn-small btn-block" data-action="final-change-version">Изменить версию</button>
     </div>
     ${version ? `<div class="final-choice-summary"><span>Ваша версия</span><strong>${esc(version.title)}</strong></div>` : ''}
-    <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов. Отметка важного не считается доказательством.</p>
+    <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов. Отметка «Важное» здесь не считается доказательством.</p>
     ${docNotice}
     ${sourceNote}
     ${selectedGroup}
@@ -2378,7 +2385,7 @@ function verdictMarkup() {
     <div class="verdict-rule">${icon('scale', 22)}</div>
     <p class="verdict-summary">${esc(texts.summary)}</p>
     <div class="verdict-support-block">
-      <span class="verdict-label">Опора версии</span>
+      <span class="verdict-label">Основания версии</span>
       <p class="verdict-support-names">${esc(supportTitles.join(' · '))}</p>
     </div>
     <div class="verdict-gap">
@@ -2403,7 +2410,7 @@ function finalMarkup() {
     ? 'Ваша реконструкция'
     : gateView
       ? 'Чего не хватает'
-      : ['', 'Что установлено', 'Ваша версия', 'На что опора'][step];
+      : ['', 'Что установлено', 'Ваша версия', 'Основания версии'][step];
 
   let body = '';
   let footer = '';
