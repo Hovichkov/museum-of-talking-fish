@@ -3746,3 +3746,38 @@ button:focus-visible {
 .support-doc-note .btn {
   width: 100%;
 }
+
+
+/* ------------------------------------------------------------------ */
+/* Версия 0.6.3: источники, полный текст и меньше лишних пояснений      */
+/* ------------------------------------------------------------------ */
+
+.ev-card.ev-compact.is-expanded .ev-excerpt {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: initial;
+}
+
+.ev-speech-full {
+  margin: 0 12px 12px;
+}
+
+.ev-speech-full .speech-block {
+  margin-top: 0;
+}
+
+.ev-speech-full .speech-block + .speech-block {
+  margin-top: 10px;
+}
+
+.nb-empty-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+
+.nb-empty-action p {
+  margin: 0;
+}
