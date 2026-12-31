@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.6.6';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.6';
-import { icon, roomGlyph } from './ui-icons.js?v=0.6.6';
+} from './story.js?v=0.6.7';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.7';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.7';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -142,17 +142,173 @@ function versionAvailable(version) {
   return version.requires.every((id) => hasEvidence(id));
 }
 
-function versionPresentation(version) {
-  if (!version) return null;
-  if (version.id === 'version_unknown' && !hasEvidence('jibi_final')) {
+function knowsCurrentManagement() {
+  return Boolean(
+    (state.asked && state.asked.q_decisions) ||
+    hasEvidence('manager') ||
+    (state.discoveries && state.discoveries.powerShift)
+  );
+}
+
+function versionCardText(version) {
+  if (!version) return '';
+  switch (version.id) {
+    case 'version_izec':
+      return knowsCurrentManagement()
+        ? 'Дворецкий мог убить профессора и занять место распорядителя дома.'
+        : 'Дворецкий мог убить профессора.';
+    case 'version_izec_history':
+      return knowsCurrentManagement()
+        ? 'Убийство, управление домом и возможное вмешательство в документ, приписываемый Джиби.'
+        : 'Убийство и возможное вмешательство в документ, приписываемый Джиби.';
+    case 'version_robot_help':
+      return 'Робот мог помочь Джиби выполнить решение, приписанное ей документом.';
+    case 'version_dzhbi':
+      return 'Рыба могла сама исполнить решение, приписанное ей документом.';
+    case 'version_unknown':
+      return hasEvidence('jibi_final')
+        ? 'Документ, приписываемый Джиби, приписывает ей решение о смерти, но способ и исполнитель не установлены.'
+        : 'Собранные материалы не позволяют уверенно назвать исполнителя и способ отравления.';
+    default:
+      return version.text || '';
+  }
+}
+
+function accessSentences(support) {
+  const has = (id) => support.includes(id);
+  const parts = [];
+  if (has('butler')) parts.push('Прежде он служил в доме дворецким и подавал профессору еду и кофе.');
+  if (has('coffee')) parts.push('Он приносил профессору утренний кофе; выпил ли профессор именно эту чашку, не установлено.');
+  if (parts.length === 0) {
+    if (hasEvidence('butler')) parts.push('Прежде он служил в доме дворецким.');
+    if (hasEvidence('coffee')) parts.push('Он приносил профессору утренний кофе.');
+  }
+  return parts;
+}
+
+function motiveSentences(support) {
+  const has = (id) => support.includes(id);
+  const parts = [];
+  if (has('robots')) {
+    parts.push('Профессор стёр первого iZec; возможный мотив — опасение повторить судьбу предшественника.');
+  }
+  if (knowsCurrentManagement()) {
+    parts.push('После смерти профессора iZec 2 распоряжается обслуживанием и порядком экскурсий.');
+  }
+  if (has('cook')) {
+    parts.push('По словам iZec 2, робот-повар отключён после смерти профессора.');
+  }
+  return parts;
+}
+
+function verdictTexts(versionId, final) {
+  const support = Array.isArray(final.support) ? final.support : [];
+  const has = (id) => support.includes(id);
+  if (versionId === 'version_izec') {
+    const parts = ['Вы склоняетесь к тому, что профессора убил iZec 2.'];
+    parts.push(...accessSentences(support));
+    parts.push(...motiveSentences(support));
+    if (hasEvidence('death') || has('death')) parts.push('Установлено отравление ядом животного происхождения.');
+    parts.push('Убийство могло освободить iZec 2 от подчинения.');
+    const gap =
+      hasEvidence('coffee') || has('coffee')
+        ? 'Способ отравления остаётся недоказанным: экспертизы кофе нет, и неизвестно, когда и с чем яд попал в организм.'
+        : 'Способ отравления остаётся недоказанным: неизвестно, когда и с чем яд попал в организм.';
+    return { summary: parts.join(' '), gap };
+  }
+  if (versionId === 'version_izec_history') {
+    const parts = ['Вы склоняетесь к тому, что iZec 2 убил профессора и мог повлиять на историю, приписываемую Джиби.'];
+    parts.push(...accessSentences(support));
+    parts.push(...motiveSentences(support));
+    const knowsGaps = has('gaps') || hasEvidence('gaps');
+    if (state.asked && state.asked.q_textprep) {
+      parts.push('По словам iZec 2, он передал музею готовые фрагменты документа и помог расположить их в экспозиции.');
+      parts.push(
+        knowsGaps
+          ? 'Доступ к компьютеру и пропуски в документе оставляют открытым вопрос, правился ли текст.'
+          : 'Доступ к компьютеру оставляет открытым вопрос, правился ли текст.'
+      );
+    } else if (state.asked && state.asked.q_files) {
+      parts.push('По словам iZec 2, доступ к компьютеру у него был; что сохранилось на диске после смерти профессора, он не проверял.');
+      parts.push(
+        knowsGaps
+          ? 'Пропуски в документе дают повод подозревать вмешательство, но не показывают, что именно изменено.'
+          : 'Доступ к компьютеру даёт повод подозревать вмешательство, но не показывает, что именно изменено.'
+      );
+    } else {
+      parts.push(
+        knowsGaps
+          ? 'Доступ к компьютеру и пропуски в документе дают повод подозревать вмешательство, но не показывают, что именно изменено.'
+          : 'Доступ к компьютеру даёт повод подозревать вмешательство, но не показывает, что именно изменено.'
+      );
+    }
+    parts.push('Документ, приписываемый Джиби, мог направить внимание на рыбу.');
+    if (hasEvidence('death') || has('death')) parts.push('Установлено отравление ядом животного происхождения.');
+    parts.push('Убийство могло освободить iZec 2 от подчинения.');
     return {
-      ...version,
-      text: version.textWithoutDocument || version.text,
-      summary: version.summaryWithoutDocument || version.summary,
-      gap: version.gapWithoutDocument || version.gap
+      summary: parts.join(' '),
+      gap: 'Не подтверждено, что именно было изменено в документе: пропуски не называют ни слов, ни объёма правки.'
     };
   }
-  return version;
+  if (versionId === 'version_robot_help') {
+    const parts = ['Вы склоняетесь к тому, что iZec 2 помог Джиби выполнить решение, приписанное ей документом.'];
+    parts.push('В документе сказано, что Джиби считала профессора достойным смерти; это приписанное ей решение, а не доказанная просьба к роботу.');
+    if (has('jibi_dreams')) {
+      parts.push('Слова о домашнем роботе, похожем на Джиби, говорят о её отношении к нему, но не о просьбе убить профессора.');
+    }
+    if (has('robots')) {
+      parts.push('Возможный мотив робота — опасение повторить судьбу стёртого предшественника.');
+    }
+    if (has('izec')) parts.push('Программа iZec 2 не обновлялась.');
+    if (has('equipment')) {
+      parts.push('Уничтоженная аппаратура относится к обстоятельствам дома, но не показывает, как было исполнено решение.');
+    }
+    return {
+      summary: parts.join(' '),
+      gap: 'Не доказано, что Джиби просила iZec 2 убить профессора: документ лишь приписывает ей решение.'
+    };
+  }
+  if (versionId === 'version_dzhbi') {
+    const parts = ['Вы склоняетесь к тому, что профессора убила Джиби.'];
+    parts.push('В документе сказано, что она считала профессора достойным смерти; это суждение, а не признание в убийстве.');
+    if (has('passage')) parts.push('Тоннель соединяет аквариум кабинета с океаном.');
+    if (has('tox')) parts.push('Яд не из домашних аквариумов допускает океанское происхождение.');
+    if (has('death')) parts.push('Установлено отравление ядом животного происхождения.');
+    return {
+      summary: parts.join(' '),
+      gap: 'Не доказано, что Джиби действительно совершила убийство: документ приписывает ей решение, но не описывает исполнение.'
+    };
+  }
+  if (versionId === 'version_unknown') {
+    const hasDoc = hasEvidence('jibi_final');
+    if (!hasDoc) {
+      const bodyFoundKnown = hasEvidence('news') || hasEvidence('coffee') || Boolean(state.asked && state.asked.q_who);
+      return {
+        summary: bodyFoundKnown
+          ? 'Собранные материалы не позволяют уверенно назвать исполнителя. Можно установить, кто нашёл тело.'
+          : 'Собранные материалы не позволяют уверенно назвать исполнителя.',
+        gap: 'Кто и когда дал профессору яд, установить не удалось.'
+      };
+    }
+    const parts = ['Документ, приписываемый Джиби, приписывает ей решение о смерти, но исполнитель и способ не установлены.'];
+    const reliability = [];
+    if (has('gaps')) reliability.push('в тексте есть пропуски');
+    if (has('computer_access')) reliability.push('доступ к компьютеру был у iZec 2');
+    if (reliability.length > 0) {
+      parts.push(`Надёжность документа не подтверждена: ${reliability.join(', ')}.`);
+    }
+    if (has('passage')) parts.push('Тоннель в океан делает путь возможным, но не называет исполнителя.');
+    else if (has('tox')) parts.push('Яд не из домашних аквариумов допускает океанское происхождение, но не называет исполнителя.');
+    else if (has('sleeves')) parts.push('Мокрые от солёной воды рукава остаются без объяснения.');
+    else if (has('equipment')) parts.push('Уничтоженная аппаратура не называет того, кто действовал.');
+    else if (has('izec')) parts.push('Старая программа iZec 2 не указывает на виновного.');
+    else if (has('robots')) parts.push('Сведения о роботе не доказывают его участия.');
+    return {
+      summary: parts.join(' '),
+      gap: 'Кто и когда дал профессору яд, установить не удалось.'
+    };
+  }
+  return { summary: '', gap: '' };
 }
 
 function orderedFinalVersions() {
@@ -269,6 +425,7 @@ function defaultUi() {
     markHint: true,
     aquariumScene: false,
     aquariumReread: false,
+    aquariumFragmentSeen: false,
     finalSupportAll: false,
     selected: [],
     pairResult: null,
@@ -850,13 +1007,21 @@ function roomItemsMarkup(room) {
 
 function aquariumSceneMarkup() {
   const reread = Boolean(ui.aquariumReread);
+  const fragmentKnown = Boolean(
+    ui.aquariumFragmentSeen || hasEvidence('jibi_dreams') || state.inspected.bedroom_notebook
+  );
+  const fragmentButtonLabel = reread
+    ? 'Скрыть фрагмент'
+    : fragmentKnown
+      ? 'Перечитать фрагмент'
+      : 'Прочитать фрагмент';
   return `<section class="aquarium-scene" aria-label="Кабинет · у пустого аквариума">
     <div class="aquarium-copy">
       <p class="aquarium-kicker">Кабинет · пустой аквариум</p>
       <p class="aquarium-prose">${esc(AQUARIUM_SCENE_PROSE)}</p>
     </div>
     <div class="aquarium-fragment-area">
-      <button class="btn btn-secondary btn-small btn-block aquarium-reread" data-action="aquarium-reread" aria-expanded="${reread}">${reread ? 'Скрыть фрагмент' : 'Перечитать фрагмент'}</button>
+      <button class="btn btn-secondary btn-small btn-block aquarium-reread" data-action="aquarium-reread" aria-expanded="${reread}">${fragmentButtonLabel}</button>
       ${reread ? `<div class="aquarium-fragment" role="note">
         <p class="aquarium-fragment-kicker">Документ, приписываемый Джиби · фрагмент</p>
         <p class="aquarium-fragment-text">${esc(DIBI_FRAGMENT)}</p>
@@ -1810,12 +1975,11 @@ function finalVersionMarkup(final) {
   );
   const cards = versions
     .map((version) => {
-      const shown = versionPresentation(version);
       const picked = final.versionId === version.id;
       return `<button class="choice-card version-card ${picked ? 'is-picked' : ''}" data-action="pick-version" data-version="${version.id}" aria-pressed="${picked}">
         <span class="choice-num">${picked ? icon('check', 15, 2.4) : ''}</span>
-        <span class="version-title">${esc(shown.title)}</span>
-        <span class="version-text">${esc(shown.text)}</span>
+        <span class="version-title">${esc(version.title)}</span>
+        <span class="version-text">${esc(versionCardText(version))}</span>
       </button>`;
     })
     .join('');
@@ -1834,7 +1998,7 @@ function finalVersionMarkup(final) {
 }
 
 function finalSupportMarkup(final) {
-  const version = versionPresentation(FINAL.versions.find((entry) => entry.id === final.versionId));
+  const version = FINAL.versions.find((entry) => entry.id === final.versionId);
   const limits = supportLimits(final.versionId);
   const importantIds = state.evidence.filter((id) => state.important.includes(id));
   const hasImportant = importantIds.length > 0;
@@ -2177,7 +2341,7 @@ function finalGateMarkup(final) {
 
 function verdictMarkup() {
   const final = state.final;
-  const version = versionPresentation(FINAL.versions.find((entry) => entry.id === final.versionId));
+  const version = FINAL.versions.find((entry) => entry.id === final.versionId);
   if (!version) {
     return `<div class="verdict">
       <p class="verdict-kicker">Ваша реконструкция</p>
@@ -2188,30 +2352,40 @@ function verdictMarkup() {
       </div>
     </div>`;
   }
-  const established = FINAL.established.filter((option) => option.truth && final.established.includes(option.id));
-  const facts = established.length > 0 ? established : FINAL.established.filter((option) => option.truth);
+  const texts = verdictTexts(final.versionId, final);
+  const confirmedTruths = FINAL.established.filter(
+    (option) => option.truth && final.established.includes(option.id) && establishedSourcesKnown(option)
+  );
+  const knownTruths = FINAL.established.filter(
+    (option) => option.truth && establishedSourcesKnown(option)
+  );
+  const facts = confirmedTruths.length > 0 ? confirmedTruths : knownTruths;
   const supportTitles = final.support
     .map((id) => EVIDENCE[id])
     .filter(Boolean)
     .map((evidence) => evidence.title);
+  const factsBlock =
+    facts.length > 0
+      ? `<details class="verdict-facts">
+      <summary>Установленные факты</summary>
+      <ul class="verdict-list">${facts.map((option) => `<li>${esc(option.text)}</li>`).join('')}</ul>
+    </details>`
+      : '';
 
   return `<div class="verdict">
     <p class="verdict-kicker">Ваша реконструкция</p>
     <h2 class="verdict-title">${esc(version.title)}</h2>
     <div class="verdict-rule">${icon('scale', 22)}</div>
-    <p class="verdict-summary">${esc(version.summary)}</p>
+    <p class="verdict-summary">${esc(texts.summary)}</p>
     <div class="verdict-support-block">
       <span class="verdict-label">Опора версии</span>
       <p class="verdict-support-names">${esc(supportTitles.join(' · '))}</p>
     </div>
     <div class="verdict-gap">
       <h3 class="verdict-gap-title">Чего не хватает для доказательства</h3>
-      <p>${esc(version.gap)}</p>
+      <p>${esc(texts.gap)}</p>
     </div>
-    <details class="verdict-facts">
-      <summary>Установленные факты</summary>
-      <ul class="verdict-list">${facts.map((option) => `<li>${esc(option.text)}</li>`).join('')}</ul>
-    </details>
+    ${factsBlock}
     <div class="verdict-actions">
       <button class="btn btn-primary btn-block" data-action="aquarium-start">Вернуться к аквариуму</button>
       <button class="btn btn-secondary btn-block" data-action="verdict-return">Вернуться в музей</button>
@@ -3036,7 +3210,9 @@ function handleAction(action, element) {
       if (state.room !== 'office' || !ui.aquariumScene) return;
       const roomView = document.getElementById('room-view');
       const previousTop = roomView ? roomView.scrollTop : 0;
-      ui.aquariumReread = !ui.aquariumReread;
+      const opening = !ui.aquariumReread;
+      ui.aquariumReread = opening;
+      if (opening) ui.aquariumFragmentSeen = true;
       render();
       const nextView = document.getElementById('room-view');
       if (nextView) nextView.scrollTop = previousTop;
