@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.6.1';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.1';
-import { icon, roomGlyph } from './ui-icons.js?v=0.6.1';
+} from './story.js?v=0.6.2';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.2';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.2';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -156,6 +156,11 @@ const SUPPORT_RULES = {
 function supportLimits(versionId) {
   const rule = SUPPORT_RULES[versionId];
   return rule ? { min: rule.min, max: rule.max } : { min: 2, max: 4 };
+}
+
+function versionNeedsDocument(versionId) {
+  const rule = SUPPORT_RULES[versionId];
+  return Boolean(rule && Array.isArray(rule.require) && rule.require.includes('jibi_final'));
 }
 
 function esc(value) {
@@ -344,6 +349,12 @@ function normalizeState(raw, options = {}) {
   let supportFeedback = versionKnown ? normalizeFeedback(rf.supportFeedback) : null;
   const rawSolved = rf.solved === true;
   const rawStep = [1, 2, 3, 4].includes(rf.step) ? rf.step : (rawSolved ? 4 : 1);
+  const factsConfirmed = Boolean(
+    establishedFeedback &&
+    establishedFeedback.ok === true &&
+    established.length >= 2 &&
+    evaluateEstablished(established).ok
+  );
   let solved = rawSolved && versionKnown;
   let support = versionKnown ? rawSupport : [];
   let step;
@@ -354,7 +365,8 @@ function normalizeState(raw, options = {}) {
     support = [];
     supportFeedback = null;
     solved = false;
-    step = rawStep >= 2 || rawSolved ? 2 : 1;
+    const reachedVersionStage = rawStep >= 2 || rawSolved;
+    step = reachedVersionStage && factsConfirmed ? 2 : 1;
   } else {
     step = Math.min(Math.max(1, rawStep), 3);
   }
@@ -705,7 +717,7 @@ function startMarkup() {
         <button class="btn btn-primary btn-block" data-action="${primaryAction}">${primaryLabel}</button>
         ${secondary}
       </div>
-      <p class="start-foot">Расследование на 15–25 минут · прогресс сохраняется · версия ${esc(VERSION)}</p>
+      <p class="start-foot">Расследование на 15–25 минут${storageFailed ? '' : ' · прогресс сохраняется'} · версия ${esc(VERSION)}</p>
     </div>
   </main>`;
 }
@@ -1340,7 +1352,7 @@ function menuMarkup() {
     <button class="menu-item" data-action="confirm-new-game">${icon('restart', 22)}<span>Начать новую игру</span></button>
     <button class="menu-item" data-action="close-sheet">${icon('chevron-left', 22)}<span>Вернуться в музей</span></button>
   </div>
-  <p class="menu-note">Прогресс сохраняется на устройстве автоматически. Новая игра начинается только после подтверждения.</p>
+  <p class="menu-note">${storageFailed ? 'Запись прогресса сейчас недоступна. Пока вкладка открыта, можно продолжать.' : 'Прогресс сохраняется на устройстве автоматически. Новая игра начинается только после подтверждения.'}</p>
   <p class="menu-version">Версия ${esc(VERSION)} · сюжетное обновление</p>`;
   return sheetFrame({ kicker: 'Пауза', title: 'Меню', body });
 }
@@ -1521,6 +1533,9 @@ function finalVersionMarkup(final) {
   return `<div class="final-panel">
     <p class="final-panel-kicker">Шаг 2 из 3</p>
     <h3 class="final-panel-title">Какую версию вы считаете наиболее обоснованной?</h3>
+    <div class="final-back-row">
+      <button class="btn btn-ghost btn-small btn-block" data-action="final-back-facts">Вернуться к фактам</button>
+    </div>
     <p class="final-panel-text">Ни одна из версий не является доказанным приговором. Выберите ту, которая лучше всего объясняет собранные материалы; на следующем шаге вы укажете её опору. Более полная версия требует дополнительных исследований.</p>
     <div class="choice-list">${cards}</div>
     <div class="order-actions">
@@ -1532,39 +1547,72 @@ function finalVersionMarkup(final) {
 function finalSupportMarkup(final) {
   const version = FINAL.versions.find((entry) => entry.id === final.versionId);
   const limits = supportLimits(final.versionId);
-  const showAll = Boolean(ui.finalSupportAll);
   const importantIds = state.evidence.filter((id) => state.important.includes(id));
-  const poolIds = showAll ? state.evidence.slice() : importantIds;
-  const cards = poolIds
-    .map((id) => {
-      const evidence = EVIDENCE[id];
-      const index = final.support.indexOf(id);
-      const picked = index >= 0;
-      const kindLabel = KIND_LABELS[evidence.kind] || 'Материал';
-      return `<article class="ev-card kind-${evidence.kind} ${picked ? 'is-selected' : ''}">
-        <button class="support-card-btn" data-action="support-pick" data-evidence="${id}" aria-pressed="${picked}">
-          <span class="ev-num">${picked ? index + 1 : ''}</span>
-          <span class="ev-kind kind-${evidence.kind}">${esc(kindLabel)}</span>
-          <span class="ev-title">${esc(evidence.title)}</span>
-          <span class="ev-excerpt">${esc(evidence.excerpt)}</span>
-        </button>
-      </article>`;
-    })
-    .join('');
+  const hasImportant = importantIds.length > 0;
+  const showAll = !hasImportant || Boolean(ui.finalSupportAll);
+  const selectedIds = final.support.filter((id) => EVIDENCE[id] && hasEvidence(id));
+  const selectedSet = new Set(selectedIds);
+  const markedRemaining = importantIds.filter((id) => !selectedSet.has(id));
+  const unmarkedRemaining = state.evidence.filter(
+    (id) => !state.important.includes(id) && !selectedSet.has(id)
+  );
 
-  const sourceNote = showAll
-    ? `<div class="support-source">
+  const renderCard = (id) => {
+    const evidence = EVIDENCE[id];
+    if (!evidence) return '';
+    const index = final.support.indexOf(id);
+    const picked = index >= 0;
+    const kindLabel = KIND_LABELS[evidence.kind] || 'Материал';
+    return `<article class="ev-card kind-${evidence.kind} ${picked ? 'is-selected' : ''}">
+      <button class="support-card-btn" data-action="support-pick" data-evidence="${id}" aria-pressed="${picked}">
+        <span class="ev-num">${picked ? index + 1 : ''}</span>
+        <span class="ev-kind kind-${evidence.kind}">${esc(kindLabel)}</span>
+        <span class="ev-title">${esc(evidence.title)}</span>
+        <span class="ev-excerpt">${esc(evidence.excerpt)}</span>
+      </button>
+    </article>`;
+  };
+
+  const selectedCards = selectedIds.map(renderCard).join('');
+  const markedCards = markedRemaining.map(renderCard).join('');
+  const allCards = showAll ? unmarkedRemaining.map(renderCard).join('') : '';
+  const totalShown = selectedIds.length + markedRemaining.length + (showAll ? unmarkedRemaining.length : 0);
+
+  let sourceNote;
+  if (!hasImportant) {
+    sourceNote = `<div class="support-source">
+        <p>Показаны все материалы.</p>
+      </div>`;
+  } else if (showAll) {
+    sourceNote = `<div class="support-source">
         <p>Показаны все материалы.</p>
         <button class="hint-toggle" data-action="final-support-important">Показать только важное</button>
-      </div>`
-    : `<div class="support-source">
+      </div>`;
+  } else {
+    sourceNote = `<div class="support-source">
         <p>Сначала — отмеченные вами материалы.</p>
         <button class="hint-toggle" data-action="final-support-all">Добавить из всех материалов</button>
       </div>`;
+  }
 
-  const empty = poolIds.length === 0
-    ? '<div class="nb-empty">В подборке важного пока пусто.</div>'
+  const needsDocument =
+    (versionNeedsDocument(final.versionId) || final.versionId === 'version_izec_history') &&
+    !hasEvidence('jibi_final');
+  const docNotice = needsDocument
+    ? `<div class="support-doc-note">
+        <p>Для этой версии не хватает документа, приписываемого Джиби. Он находится в кабинете.</p>
+        <button class="btn btn-secondary btn-small" data-action="gate-inspect" data-item="office_doc">Перейти к документу</button>
+      </div>`
     : '';
+
+  const selectedGroup = selectedCards
+    ? `<div class="support-selected-group">
+        <p class="support-group-label">Выбранные материалы</p>
+        <div class="support-list">${selectedCards}</div>
+      </div>`
+    : '';
+  const markedGroup = markedCards ? `<div class="support-list">${markedCards}</div>` : '';
+  const allGroup = allCards ? `<div class="support-list">${allCards}</div>` : '';
 
   let feedback = '';
   if (final.supportFeedback && !final.supportFeedback.ok) {
@@ -1574,11 +1622,17 @@ function finalSupportMarkup(final) {
   return `<div class="final-panel">
     <p class="final-panel-kicker">Шаг 3 из 3</p>
     <h3 class="final-panel-title">На что опирается ваша версия?</h3>
+    <div class="final-back-row">
+      <button class="btn btn-ghost btn-small btn-block" data-action="final-change-version">Изменить версию</button>
+    </div>
     ${version ? `<div class="final-choice-summary"><span>Ваша версия</span><strong>${esc(version.title)}</strong></div>` : ''}
     <p class="final-panel-text">Выберите от ${limits.min} до ${limits.max} материалов. Отметка важного не считается доказательством.</p>
+    ${docNotice}
     ${sourceNote}
-    ${empty}
-    ${cards ? `<div class="support-list">${cards}</div>` : ''}
+    ${selectedGroup}
+    ${markedGroup}
+    ${allGroup}
+    ${totalShown === 0 ? '<div class="nb-empty">Материалы пока не найдены.</div>' : ''}
     ${feedback}
   </div>`;
 }
@@ -1634,6 +1688,16 @@ function missingGates() {
         button: 'К материалам'
       });
     }
+  }
+
+  if (versionNeedsDocument(versionId) && !hasEvidence('jibi_final')) {
+    missing.push({
+      id: 'document',
+      text: 'Для выбранной версии нужен документ, приписываемый Джиби. Он находится в кабинете.',
+      action: 'gate-inspect',
+      item: 'office_doc',
+      button: 'Открыть документ'
+    });
   }
 
   if (versionId === 'version_izec_history') {
@@ -1724,6 +1788,9 @@ function finalGateMarkup(final) {
     return `<div class="final-panel gate-panel">
       <p class="final-panel-kicker">Черновик реконструкции</p>
       <h3 class="final-panel-title">${supportReady ? 'Можно завершить реконструкцию' : 'Ключевые открытия сделаны'}</h3>
+      <div class="final-back-row">
+        <button class="btn btn-ghost btn-small btn-block" data-action="final-change-version">Изменить версию</button>
+      </div>
       <p class="final-panel-text">${
         supportReady
           ? 'Вы проверили расхождения и собрали опору версии. Осталось завершить реконструкцию.'
@@ -1742,6 +1809,9 @@ function finalGateMarkup(final) {
   return `<div class="final-panel gate-panel">
     <p class="final-panel-kicker">Черновик реконструкции</p>
     <h3 class="final-panel-title">Что ещё нужно для завершения</h3>
+    <div class="final-back-row">
+      <button class="btn btn-ghost btn-small btn-block" data-action="final-change-version">Изменить версию</button>
+    </div>
     <p class="final-panel-text">Вернитесь к недостающему исследованию. Сделанные выводы и выбранная версия сохранятся.</p>
     <div class="gate-list">${list}</div>
     <div class="order-actions">
@@ -2091,6 +2161,7 @@ function pickVersion(versionId) {
     final.support = [];
     final.supportFeedback = null;
   }
+  final.gate = false;
   saveState();
   renderPreservingScroll();
 }
@@ -2437,6 +2508,27 @@ function handleAction(action, element) {
 
     case 'check-version':
       checkVersion();
+      return;
+
+    case 'final-back-facts':
+      if (state.final.solved || state.final.step < 2) return;
+      state.final.step = 1;
+      state.final.gate = false;
+      state.final.establishedFeedback = null;
+      state.final.supportFeedback = null;
+      saveState();
+      render();
+      scrollTopOf('.final-body');
+      return;
+
+    case 'final-change-version':
+      if (state.final.solved || state.final.step < 2) return;
+      state.final.step = 2;
+      state.final.gate = false;
+      state.final.supportFeedback = null;
+      saveState();
+      render();
+      scrollTopOf('.final-body');
       return;
 
     case 'support-pick':
