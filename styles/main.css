@@ -3924,3 +3924,51 @@ button:focus-visible {
     font-size: 11px;
   }
 }
+
+
+/* ------------------------------------------------------------------ */
+/* Версия 0.6.5: честная проверка фактов и недостающие исследования       */
+/* ------------------------------------------------------------------ */
+
+.feedback-item {
+  margin-top: 6px;
+}
+
+.feedback-item p {
+  margin: 0;
+}
+
+.feedback-action {
+  width: 100%;
+  margin-top: 6px;
+  justify-content: center;
+}
+
+.draft-next {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(214, 171, 102, 0.2);
+}
+
+.draft-next-title {
+  margin-bottom: 8px;
+  color: var(--brass);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.gate-hint {
+  margin-top: 10px;
+}
+
+.gate-hint .nb-hint-row {
+  margin-bottom: 0;
+}
+
+.gate-hint .hint-box {
+  margin-top: 8px;
+  margin-bottom: 0;
+}

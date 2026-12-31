@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.6.4';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.4';
-import { icon, roomGlyph } from './ui-icons.js?v=0.6.4';
+} from './story.js?v=0.6.5';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.5';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.5';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -161,6 +161,12 @@ function supportLimits(versionId) {
 function versionNeedsDocument(versionId) {
   const rule = SUPPORT_RULES[versionId];
   return Boolean(rule && Array.isArray(rule.require) && rule.require.includes('jibi_final'));
+}
+
+function versionAvailable(version) {
+  if (!version) return false;
+  if (!Array.isArray(version.requires) || version.requires.length === 0) return true;
+  return version.requires.every((id) => hasEvidence(id));
 }
 
 const DOCUMENT_ITEM_IDS = ['hall_news', 'office_doc'];
@@ -329,6 +335,8 @@ function normalizeFeedback(value) {
       ...(typeof item.id === 'string' ? { id: item.id } : {}),
       ...(typeof item.kind === 'string' ? { kind: item.kind } : {}),
       ...(typeof item.ok === 'boolean' ? { ok: item.ok } : {}),
+      ...(typeof item.itemId === 'string' ? { itemId: item.itemId } : {}),
+      ...(typeof item.button === 'string' ? { button: item.button } : {}),
       text: typeof item.text === 'string' ? item.text : '',
       note: typeof item.note === 'string' ? item.note : ''
     });
@@ -388,7 +396,15 @@ function normalizeState(raw, options = {}) {
   const rawSupport = Array.isArray(rf.support)
     ? Array.from(new Set(rf.support.filter((id) => typeof id === 'string' && base.evidence.includes(id)))).slice(0, 4)
     : [];
-  const establishedFeedback = normalizeFeedback(rf.establishedFeedback);
+  let establishedFeedback = normalizeFeedback(rf.establishedFeedback);
+  if (
+    establishedFeedback &&
+    establishedFeedback.ok === true &&
+    established.length >= 2 &&
+    !evaluateEstablished(established, base).ok
+  ) {
+    establishedFeedback = null;
+  }
   let supportFeedback = versionKnown ? normalizeFeedback(rf.supportFeedback) : null;
   const rawSolved = rf.solved === true;
   const rawStep = [1, 2, 3, 4].includes(rf.step) ? rf.step : (rawSolved ? 4 : 1);
@@ -396,7 +412,7 @@ function normalizeState(raw, options = {}) {
     establishedFeedback &&
     establishedFeedback.ok === true &&
     established.length >= 2 &&
-    evaluateEstablished(established).ok
+    evaluateEstablished(established, base).ok
   );
   let solved = rawSolved && versionKnown;
   let support = versionKnown ? rawSupport : [];
@@ -414,7 +430,7 @@ function normalizeState(raw, options = {}) {
     step = Math.min(Math.max(1, rawStep), 3);
   }
 
-  const gate = !legacy && !solved && step === 3 && versionKnown && rf.gate === true;
+  const gate = !legacy && !solved && step >= 2 && versionKnown && rf.gate === true;
   base.final = {
     step,
     established,
@@ -509,6 +525,7 @@ function addEvidence(id) {
   if (!id || !EVIDENCE[id]) return 'none';
   if (state.evidence.includes(id)) return 'already';
   state.evidence.push(id);
+  if (state.final && state.final.establishedFeedback) state.final.establishedFeedback = null;
   return 'new';
 }
 
@@ -551,6 +568,59 @@ function markButtonMarkup(evidenceId, extraClass = '') {
 function baseDiscoveriesReady() {
   const discoveries = state.discoveries || defaultDiscoveries();
   return Boolean(discoveries.dates && discoveries.deathLink);
+}
+
+function establishedSourcesKnown(option, context = state) {
+  if (!Array.isArray(option.sources) || option.sources.length === 0) return true;
+  const evidence = context && Array.isArray(context.evidence) ? context.evidence : [];
+  return option.sources.every((id) => evidence.includes(id));
+}
+
+function establishedTestimonyKnown(option, context = state) {
+  return Boolean(option.testimony && context && context.asked && context.asked[option.testimony]);
+}
+
+function establishedOptionVisible(option, context = state) {
+  const evidence = context && Array.isArray(context.evidence) ? context.evidence : [];
+  if (Array.isArray(option.requires) && option.requires.length > 0) {
+    return option.requires.every((id) => evidence.includes(id));
+  }
+  if (Array.isArray(option.sources) && option.sources.length > 0) {
+    return establishedSourcesKnown(option, context) || establishedTestimonyKnown(option, context);
+  }
+  return true;
+}
+
+function evidenceSourceItem(evidenceId) {
+  for (const itemId of Object.keys(ITEMS)) {
+    if (evidenceList(ITEMS[itemId].evidence).includes(evidenceId)) return itemId;
+  }
+  return null;
+}
+
+function missingOptionItems(option, context = state) {
+  const pref = Array.isArray(option.sourceItems) ? option.sourceItems.filter((id) => ITEMS[id]) : [];
+  const evidence = context && Array.isArray(context.evidence) ? context.evidence : [];
+  const inspected = context && context.inspected ? context.inspected : {};
+  const missingSources = Array.isArray(option.sources)
+    ? option.sources.filter((id) => !evidence.includes(id))
+    : [];
+  const covered = new Set();
+  pref.forEach((itemId) => {
+    evidenceList(ITEMS[itemId].evidence).forEach((evidenceId) => covered.add(evidenceId));
+  });
+  const ids = pref.filter((itemId) => !inspected[itemId]);
+  missingSources.forEach((evidenceId) => {
+    if (covered.has(evidenceId)) return;
+    const itemId = evidenceSourceItem(evidenceId);
+    if (itemId && !ids.includes(itemId)) ids.push(itemId);
+  });
+  if (ids.length === 0) {
+    pref.forEach((itemId) => {
+      if (!ids.includes(itemId)) ids.push(itemId);
+    });
+  }
+  return ids;
 }
 
 function versionGatesReady(versionId) {
@@ -657,57 +727,26 @@ function progressKey() {
 }
 
 function getHint() {
-  const discoveries = state.discoveries || defaultDiscoveries();
-  const missingCore = CORE_MATERIALS.some((id) => !hasEvidence(id));
-  const missingHall = ['tox', 'museum', 'news', 'izec'].some((id) => !hasEvidence(id));
-  const missingBedroom = ['death', 'robots'].some((id) => !hasEvidence(id));
-
-  if (missingCore) {
-    if (missingHall) {
-      return {
-        direction: 'В холле официальная версия музея соседствует с газетной заметкой и стендом о роботе. Сравните не только даты, но и то, кто говорит.',
-        specific: 'Осмотрите в холле справку о Джиби, заметку Miami Herald и стенд iZec 2. В спальне — «Обстоятельства смерти» и «Видеоинтервью Юлиуса МакГраджа».'
-      };
-    }
-    if (missingBedroom) {
-      return {
-        direction: 'В спальне есть предметы, которые говорят о теле и характере профессора. Один из них — запись человека, знавшего его лично.',
-        specific: 'Осмотрите в спальне «Обстоятельства смерти» и «Видеоинтервью Юлиуса МакГраджа».'
-      };
-    }
-  }
-
-  if (!discoveries.dates) {
-    const pairSolved = state.solvedPairs.includes('time-gap');
-    return {
-      direction: 'Официальная история музея и газетный текст расходятся в дате исчезновения Джиби. Это расхождение ещё не проверено до конца.',
-      specific: pairSolved
-        ? 'Спросите iZec 2, откуда взялось сообщение газеты о дне смерти. Вопрос уже открыт в блокноте.'
-        : 'Сопоставьте в блокноте музейную справку о Джиби и заметку Miami Herald.'
-    };
-  }
-
-  if (!discoveries.deathLink) {
-    const saltPair = state.solvedPairs.includes('salt-water');
-    const brokePair = state.solvedPairs.includes('who-broke');
-    let specific = 'Сопоставьте яд с проходом в океан, солёную воду — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме. Достаточно одной связи.';
-    if (state.solvedPairs.includes('ocean-poison')) {
-      specific = 'Вывод о яде и океане уже сохранён в блокноте: обстоятельства смерти связаны с океаном.';
-    } else if (saltPair && !state.asked.q_sleeves) {
-      specific = 'Спросите iZec 2, где в доме мог намокнуть рукав: солёная вода и проход уже связаны.';
-    } else if (brokePair && !state.asked.q_equipment) {
-      specific = 'Спросите iZec 2, что ему известно об уничтожении аппаратуры: она и его роль в доме уже связаны.';
-    }
-    return {
-      direction: 'Обстоятельства смерти пока не соединены с возможным путём яда или участником событий.',
-      specific
-    };
-  }
-
   if (!state.final.solved) {
+    const gates = missingGates();
+    if (gates.length > 0) {
+      return {
+        direction: gates.map((gate) => gate.direction).join(' '),
+        specific: gates
+          .map((gate) => [gate.hint, gate.specific].filter(Boolean).join(' '))
+          .filter(Boolean)
+          .join(' ')
+      };
+    }
+    if (!draftReady()) {
+      return {
+        direction: 'Осталось осмотреть оставшиеся предметы в музее.',
+        specific: 'Проверьте комнаты, где ещё не все предметы осмотрены.'
+      };
+    }
     return {
-      direction: 'Основные материалы собраны, ключевые расхождения проверены. Можно переходить к реконструкции.',
-      specific: 'В блокноте нажмите «Открыть реконструкцию»: отделите установленное, выберите версию и укажите её опору.'
+      direction: 'Основные материалы собраны, ключевые проверки сделаны. Можно переходить к реконструкции.',
+      specific: 'В блокноте нажмите «Открыть реконструкцию»: отметьте установленное, выберите версию и укажите её опору.'
     };
   }
 
@@ -1433,7 +1472,11 @@ function helpMarkup() {
 
 function feedbackMarkup(title, text, items = [], ok = false) {
   const list = items
-    .map((item) => `<p><strong>${esc(item.label)}:</strong> ${esc(item.text)} ${esc(item.note)}</p>`)
+    .map((item) => {
+      const body = `<p><strong>${esc(item.label)}:</strong> ${esc(item.text)}${item.note ? ` ${esc(item.note)}` : ''}</p>`;
+      if (!item.itemId) return body;
+      return `<div class="feedback-item">${body}<button class="btn btn-secondary btn-small feedback-action" data-action="gate-inspect" data-item="${esc(item.itemId)}">${esc(item.button || 'Осмотреть предмет')}</button></div>`;
+    })
     .join('');
   return `<div class="feedback ${ok ? 'is-ok' : 'is-bad'}" role="status">
     <p class="feedback-title">${esc(title)}</p>
@@ -1465,7 +1508,8 @@ function boundFeedback(result, kind) {
       let label = 'Верно';
       if (kind === 'established') {
         if (item.kind === 'wrong') label = 'Не подтверждено';
-        else if (item.kind === 'missing') label = 'Не отмечено, но подтверждено';
+        else if (item.kind === 'missing') label = 'Не отмечено';
+        else if (item.kind === 'source') label = 'Не проверено';
         else label = 'Верно';
       } else {
         label = item.ok === true ? 'Поддерживает версию' : 'Не опора';
@@ -1473,32 +1517,108 @@ function boundFeedback(result, kind) {
       return {
         label,
         text: typeof item.text === 'string' ? item.text : '',
-        note: typeof item.note === 'string' ? item.note : ''
+        note: typeof item.note === 'string' ? item.note : '',
+        itemId: typeof item.itemId === 'string' ? item.itemId : '',
+        button: typeof item.button === 'string' ? item.button : ''
       };
     }),
     result.ok === true
   );
 }
 
-function evaluateEstablished(selectedIds) {
+function evaluateEstablished(selectedIds, context = state) {
   const selected = new Set(selectedIds);
-  const options = FINAL.established;
-  const wrong = options.filter((option) => !option.truth && selected.has(option.id));
-  const missing = options.filter((option) => option.truth && !selected.has(option.id));
-  const right = options.filter((option) => option.truth && selected.has(option.id));
-  const ok = wrong.length === 0 && missing.length === 0 && selected.size > 0;
-  const items = [
-    ...wrong.map((option) => ({ id: option.id, kind: 'wrong', text: option.text, note: option.note })),
-    ...missing.map((option) => ({ id: option.id, kind: 'missing', text: option.text, note: option.note })),
-    ...right.map((option) => ({ id: option.id, kind: 'right', text: option.text, note: option.note }))
-  ];
-  return {
-    ok,
-    summary: ok
-      ? 'Вы отделили установленные обстоятельства от правдоподобных, но недоказанных утверждений.'
-      : 'Отметьте только то, что подтверждено найденными материалами. Если утверждение правдоподобно, но способ или исполнитель не установлены, оно остаётся версией.',
-    items
-  };
+  const selectedOptions = FINAL.established.filter((option) => selected.has(option.id));
+  const truthOptions = FINAL.established.filter((option) => option.truth);
+  const wrongSelected = selectedOptions.filter((option) => !option.truth);
+  const knownTruths = truthOptions.filter((option) => establishedSourcesKnown(option, context));
+  const unknownTruths = truthOptions.filter((option) => !establishedSourcesKnown(option, context));
+  const missingKnown = knownTruths.filter((option) => !selected.has(option.id));
+  const ok =
+    selected.size > 0 &&
+    wrongSelected.length === 0 &&
+    missingKnown.length === 0 &&
+    unknownTruths.length === 0;
+
+  if (ok) {
+    return {
+      ok: true,
+      summary: 'Отмеченные обстоятельства подтверждены материалами, и среди них нет недоказанных утверждений.',
+      items: knownTruths.map((option) => ({
+        id: option.id,
+        kind: 'right',
+        ok: true,
+        text: option.text,
+        note: option.note || ''
+      }))
+    };
+  }
+
+  const items = [];
+  const summary = [];
+
+  if (wrongSelected.length > 0) {
+    summary.push(
+      wrongSelected.length === 1
+        ? 'Одно из отмеченных утверждений не подтверждено известными материалами.'
+        : 'Часть отмеченных утверждений не подтверждена известными материалами.'
+    );
+    wrongSelected.forEach((option) => {
+      items.push({
+        id: option.id,
+        kind: 'wrong',
+        ok: false,
+        text: option.text,
+        note: option.note || ''
+      });
+    });
+  }
+
+  if (missingKnown.length > 0) {
+    summary.push(
+      missingKnown.length === 1
+        ? 'Осталось отметить подтверждённое обстоятельство, которое уже можно установить по известным материалам.'
+        : 'Отмечены не все обстоятельства, которые уже можно установить по известным материалам.'
+    );
+    items.push({
+      kind: 'missing',
+      ok: false,
+      text: 'Сверьтесь с уже известными материалами: часть подтверждённых обстоятельств не отмечена.',
+      note: ''
+    });
+  }
+
+  if (unknownTruths.length > 0) {
+    summary.push('Часть обстоятельств ещё не проверена по материалам следствия.');
+    const itemIds = [];
+    unknownTruths.forEach((option) => {
+      missingOptionItems(option, context).forEach((itemId) => {
+        if (!itemIds.includes(itemId)) itemIds.push(itemId);
+      });
+    });
+    itemIds.forEach((itemId) => {
+      const item = ITEMS[itemId];
+      if (!item) return;
+      const room = ROOMS[item.room];
+      items.push({
+        kind: 'source',
+        ok: false,
+        text: `Проверьте материал следствия: ${item.title}${room ? ` (${room.name.toLowerCase()})` : ''}.`,
+        note: '',
+        itemId,
+        button: 'Осмотреть предмет'
+      });
+    });
+    if (unknownTruths.some((option) => establishedTestimonyKnown(option, context))) {
+      summary.push('Показание iZec 2 помогает размышлять, но для установления факта сверьте его с материалами следствия.');
+    }
+  }
+
+  if (summary.length === 0) {
+    summary.push('Отметьте обстоятельства, которые подтверждены материалами.');
+  }
+
+  return { ok: false, summary: summary.join(' '), items };
 }
 
 function evaluateSupport(versionId, selectedIds) {
@@ -1550,10 +1670,9 @@ function evaluateSupport(versionId, selectedIds) {
 }
 
 function finalEstablishedMarkup(final) {
-  const feedback = final.establishedFeedback
-    ? boundFeedback(final.establishedFeedback, 'established')
-    : '';
-  const cards = FINAL.established
+  const selected = new Set(final.established);
+  const options = FINAL.established.filter((option) => establishedOptionVisible(option) || selected.has(option.id));
+  const cards = options
     .map((option) => {
       const picked = final.established.includes(option.id);
       return `<button class="choice-card established-card ${picked ? 'is-picked' : ''}" data-action="toggle-established" data-option="${option.id}" aria-pressed="${picked}">
@@ -1562,20 +1681,38 @@ function finalEstablishedMarkup(final) {
       </button>`;
     })
     .join('');
+  const feedback = final.establishedFeedback
+    ? boundFeedback(final.establishedFeedback, 'established')
+    : '';
+  const factsConfirmed = Boolean(final.establishedFeedback && final.establishedFeedback.ok);
+  const missing = factsConfirmed ? missingGates() : [];
+  const next =
+    factsConfirmed && missing.length > 0
+      ? `<div class="draft-next">
+          <p class="draft-next-title">Осталось проверить перед выбором версии</p>
+          ${gateListMarkup(missing)}
+          ${gateHintMarkup(missing)}
+        </div>`
+      : '';
+  const buttonLabel = factsConfirmed && missing.length === 0 ? 'Продолжить к выбору версии' : 'Проверить установленное';
   return `<div class="final-panel">
     <p class="final-panel-kicker">Шаг 1 из 3</p>
     <h3 class="final-panel-title">Что действительно установлено?</h3>
     <p class="final-panel-text">Отметьте только утверждения, подтверждённые найденными материалами. Правдоподобные, но недоказанные утверждения отмечать не нужно: в них уже содержится версия.</p>
     <div class="choice-list">${cards}</div>
     <div class="order-actions">
-      <button class="btn btn-primary btn-block" data-action="check-established" ${final.established.length >= 2 ? '' : 'disabled'}>Проверить установленное</button>
+      <button class="btn btn-primary btn-block" data-action="check-established" ${final.established.length >= 2 ? '' : 'disabled'}>${buttonLabel}</button>
     </div>
     ${feedback}
+    ${next}
   </div>`;
 }
 
 function finalVersionMarkup(final) {
-  const cards = FINAL.versions
+  const versions = FINAL.versions.filter(
+    (version) => versionAvailable(version) || final.versionId === version.id
+  );
+  const cards = versions
     .map((version) => {
       const picked = final.versionId === version.id;
       return `<button class="choice-card version-card ${picked ? 'is-picked' : ''}" data-action="pick-version" data-version="${version.id}" aria-pressed="${picked}">
@@ -1591,7 +1728,7 @@ function finalVersionMarkup(final) {
     <div class="final-back-row">
       <button class="btn btn-ghost btn-small btn-block" data-action="final-back-facts">Вернуться к фактам</button>
     </div>
-    <p class="final-panel-text">Ни одна из версий не является доказанным приговором. Выберите ту, которая лучше всего объясняет собранные материалы; на следующем шаге вы укажете её опору. Более полная версия требует дополнительных исследований.</p>
+    <p class="final-panel-text">Ни одна из версий не является доказанным приговором. Выберите ту, которая лучше всего объясняет собранные материалы; на следующем шаге вы укажете её опору.</p>
     <div class="choice-list">${cards}</div>
     <div class="order-actions">
       <button class="btn btn-primary btn-block" data-action="check-version" ${final.versionId ? '' : 'disabled'}>Продолжить к опоре</button>
@@ -1697,18 +1834,33 @@ function missingGates() {
   const discoveries = state.discoveries || defaultDiscoveries();
   const versionId = state.final.versionId;
 
+  if (state.final.step >= 2 && !evaluateEstablished(state.final.established).ok) {
+    missing.push({
+      id: 'facts',
+      direction: 'Осталось проверить установленные факты.',
+      hint: 'Вернитесь к шагу «Установлено» и проверьте, на что опираются отмеченные утверждения.',
+      specific: 'На шаге «Установлено» отметьте только то, что подтверждено известными материалами, и снимите неподтверждённые утверждения.',
+      action: 'final-back-facts',
+      button: 'К фактам'
+    });
+  }
+
   if (!discoveries.dates) {
     if (!state.solvedPairs.includes('time-gap')) {
       missing.push({
         id: 'dates',
-        text: 'Даты исчезновения Джиби расходятся. Сравните музейную справку с газетной заметкой.',
+        direction: 'Осталось проверить даты исчезновения Джиби.',
+        hint: 'Сверьте официальную версию музея с газетной публикацией.',
+        specific: 'Сопоставьте в блокноте музейную справку о Джиби и заметку Miami Herald.',
         action: 'gate-notebook',
         button: 'К материалам'
       });
     } else {
       missing.push({
         id: 'dates',
-        text: 'Даты расходятся. Вы ещё не уточнили у iZec 2, откуда взялось сообщение газеты о дне смерти.',
+        direction: 'Осталось уточнить источник сообщения о дате исчезновения Джиби.',
+        hint: 'Спросите экскурсовода, откуда взялось сообщение газеты.',
+        specific: 'Спросите iZec 2, почему даты исчезновения Джиби расходятся; вопрос уже открыт в блокноте.',
         action: 'gate-ask',
         question: 'q_date',
         button: 'Спросить iZec 2'
@@ -1722,7 +1874,9 @@ function missingGates() {
     if (saltPair && !state.asked.q_sleeves) {
       missing.push({
         id: 'deathLink',
-        text: 'Солёная вода на рукавах и проход в океан уже рядом. Спросите iZec 2, где в доме мог намокнуть рукав.',
+        direction: 'Осталось уточнить у iZec 2 обстоятельства, связанные с солёной водой.',
+        hint: 'Вопрос уже открыт после сопоставления материалов о солёной воде и проходе.',
+        specific: 'Спросите iZec 2, где в доме мог намокнуть рукав.',
         action: 'gate-ask',
         question: 'q_sleeves',
         button: 'Спросить iZec 2'
@@ -1730,7 +1884,9 @@ function missingGates() {
     } else if (brokePair && !state.asked.q_equipment) {
       missing.push({
         id: 'deathLink',
-        text: 'Уничтоженная аппаратура и роль iZec 2 в доме уже рядом. Спросите его, что ему известно об уничтожении.',
+        direction: 'Осталось уточнить у iZec 2 обстоятельства, связанные с аппаратурой.',
+        hint: 'Вопрос уже открыт после сопоставления материалов об аппаратуре и роли iZec 2.',
+        specific: 'Спросите iZec 2, что ему известно об уничтожении аппаратуры.',
         action: 'gate-ask',
         question: 'q_equipment',
         button: 'Спросить iZec 2'
@@ -1738,7 +1894,9 @@ function missingGates() {
     } else {
       missing.push({
         id: 'deathLink',
-        text: 'Обстоятельства смерти пока не связаны в одну картину. Сопоставьте яд с проходом в океан, солёную воду — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме.',
+        direction: 'Осталось проверить обстоятельства смерти профессора.',
+        hint: 'Посмотрите, как обстоятельства смерти связаны с возможным путём яда или участником событий.',
+        specific: 'Сопоставьте яд с проходом в океан, солёную воду — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме. Достаточно одной связи.',
         action: 'gate-notebook',
         button: 'К материалам'
       });
@@ -1748,7 +1906,9 @@ function missingGates() {
   if (versionNeedsDocument(versionId) && !hasEvidence('jibi_final')) {
     missing.push({
       id: 'document',
-      text: 'Для выбранной версии нужен документ, приписываемый Джиби. Он находится в кабинете.',
+      direction: 'Для выбранной версии осталось познакомиться с документом, приписываемым Джиби.',
+      hint: 'Документ находится в кабинете.',
+      specific: 'Осмотрите в кабинете предмет «Документ, приписываемый Джиби».',
       action: 'gate-inspect',
       item: 'office_doc',
       button: 'Открыть документ'
@@ -1760,7 +1920,9 @@ function missingGates() {
       if (!hasEvidence('jibi_final') && !hasEvidence('gaps')) {
         missing.push({
           id: 'historyDoubt',
-          text: 'Для полной версии нужен документ, приписываемый Джиби: его текст и пропуски — в кабинете.',
+          direction: 'Осталось познакомиться с документом, приписываемым Джиби, и его пропусками.',
+          hint: 'Документ и пропуски находятся в кабинете.',
+          specific: 'Осмотрите в кабинете предмет «Документ, приписываемый Джиби».',
           action: 'gate-inspect',
           item: 'office_doc',
           button: 'Открыть документ'
@@ -1768,7 +1930,9 @@ function missingGates() {
       } else if (state.solvedPairs.includes('access-document') && !state.asked.q_textprep) {
         missing.push({
           id: 'historyDoubt',
-          text: 'Доступ к компьютеру и документ уже связаны. Спросите iZec 2, кто подготовил текст, который показывает музей.',
+          direction: 'Осталось уточнить у iZec 2, кто готовил текст документа.',
+          hint: 'Вопрос уже открыт после сопоставления доступа к компьютеру и документа.',
+          specific: 'Спросите iZec 2, кто подготовил текст, который показывает музей.',
           action: 'gate-ask',
           question: 'q_textprep',
           button: 'Спросить iZec 2'
@@ -1776,7 +1940,9 @@ function missingGates() {
       } else if (state.solvedPairs.includes('access-gaps') && !state.asked.q_files) {
         missing.push({
           id: 'historyDoubt',
-          text: 'Доступ к компьютеру и пропуски в документе уже связаны. Спросите iZec 2, мог ли он изменять файлы профессора.',
+          direction: 'Осталось уточнить у iZec 2, мог ли он изменять файлы профессора.',
+          hint: 'Вопрос уже открыт после сопоставления доступа к компьютеру и пропусков.',
+          specific: 'Спросите iZec 2, мог ли он изменять файлы профессора.',
           action: 'gate-ask',
           question: 'q_files',
           button: 'Спросить iZec 2'
@@ -1784,7 +1950,9 @@ function missingGates() {
       } else {
         missing.push({
           id: 'historyDoubt',
-          text: 'Документ, приписываемый Джиби, восстановлен с компьютера профессора. Сопоставьте доступ к компьютеру с документом или пропусками в нём.',
+          direction: 'Осталось проверить, насколько независим документ, приписываемый Джиби.',
+          hint: 'Свяжите доступ к компьютеру с документом или пропусками в нём.',
+          specific: 'Сопоставьте в блокноте доступ к компьютеру с документом, приписываемым Джиби, или с пропусками в нём.',
           action: 'gate-notebook',
           button: 'К материалам'
         });
@@ -1795,7 +1963,9 @@ function missingGates() {
       if (!hasEvidence('manager') && isQuestionUnlocked(QUESTIONS.q_decisions) && !state.asked.q_decisions) {
         missing.push({
           id: 'powerShift',
-          text: 'Спросите iZec 2, кто теперь принимает решения в доме: это покажет, как изменилась его роль.',
+          direction: 'Осталось уточнить у iZec 2, кто теперь принимает решения в доме.',
+          hint: 'Спросите экскурсовода о нынешнем порядке в доме.',
+          specific: 'Спросите iZec 2, кто теперь принимает решения в доме: это покажет, как изменилась его роль.',
           action: 'gate-ask',
           question: 'q_decisions',
           button: 'Спросить iZec 2'
@@ -1803,7 +1973,9 @@ function missingGates() {
       } else {
         missing.push({
           id: 'powerShift',
-          text: 'Сопоставьте прежнюю роль дворецкого, отключённого повара или историю роботов с тем, кто теперь распоряжается домом.',
+          direction: 'Осталось проверить, как изменилась роль iZec 2 в доме.',
+          hint: 'Свяжите прежнюю роль дворецкого, отключённого повара или историю роботов с нынешним управлением домом.',
+          specific: 'Сопоставьте прежнюю роль дворецкого, отключённого повара или историю роботов с тем, кто теперь распоряжается домом.',
           action: 'gate-notebook',
           button: 'К материалам'
         });
@@ -1819,6 +1991,39 @@ function gateButtonMarkup(gate) {
   if (gate.question) attributes.push(`data-question="${gate.question}"`);
   if (gate.item) attributes.push(`data-item="${gate.item}"`);
   return `<button class="btn btn-secondary btn-small gate-action" ${attributes.join(' ')}>${esc(gate.button)}</button>`;
+}
+
+function gateListMarkup(gates) {
+  return `<div class="gate-list">${gates
+    .map((gate) => `<div class="gate-item"><p>${esc(gate.direction)}</p>${gateButtonMarkup(gate)}</div>`)
+    .join('')}</div>`;
+}
+
+function gateHintMarkup(gates) {
+  if (!gates || gates.length === 0) return '';
+  const key = progressKey();
+  const active = ui.hint && ui.hint.key === key ? ui.hint.stage : 0;
+  const buttonLabel = active === 0 ? 'Подсказка' : active === 1 ? 'Ещё подсказка' : 'Скрыть подсказку';
+  let box = '';
+  if (active > 0) {
+    const hintText = gates
+      .map((gate) => gate.hint || gate.direction)
+      .filter(Boolean)
+      .join(' ');
+    const specific = gates
+      .map((gate) => gate.specific)
+      .filter(Boolean)
+      .join(' ');
+    box = `<div class="hint-box gate-hint-box" role="note">
+      <p class="hint-kicker">Направление внимания</p>
+      <p class="hint-text">${esc(hintText)}</p>
+      ${active > 1 && specific ? `<p class="hint-kicker hint-kicker-second">Конкретнее</p><p class="hint-text">${esc(specific)}</p>` : ''}
+    </div>`;
+  }
+  return `<div class="gate-hint">
+    <div class="nb-hint-row"><button class="hint-toggle" data-action="toggle-hint">${buttonLabel}</button></div>
+    ${box}
+  </div>`;
 }
 
 function draftBannerMarkup() {
@@ -1858,9 +2063,6 @@ function finalGateMarkup(final) {
     </div>`;
   }
 
-  const list = missing
-    .map((gate) => `<div class="gate-item"><p>${esc(gate.text)}</p>${gateButtonMarkup(gate)}</div>`)
-    .join('');
   return `<div class="final-panel gate-panel">
     <p class="final-panel-kicker">Черновик реконструкции</p>
     <h3 class="final-panel-title">Что ещё нужно для завершения</h3>
@@ -1868,7 +2070,8 @@ function finalGateMarkup(final) {
       <button class="btn btn-ghost btn-small btn-block" data-action="final-change-version">Изменить версию</button>
     </div>
     <p class="final-panel-text">Вернитесь к недостающему исследованию. Сделанные выводы и выбранная версия сохранятся.</p>
-    <div class="gate-list">${list}</div>
+    ${gateListMarkup(missing)}
+    ${gateHintMarkup(missing)}
     <div class="order-actions">
       <button class="btn btn-ghost btn-block" data-action="gate-edit">Вернуться к шагам</button>
     </div>
@@ -2110,6 +2313,7 @@ function askQuestion(questionId, { fromNotebook = false } = {}) {
   const wasAsked = Boolean(state.asked[questionId]);
   const wasDraft = draftReady();
   state.asked[questionId] = true;
+  if (state.final && state.final.establishedFeedback) state.final.establishedFeedback = null;
   const evResults = addEvidenceSet(question.evidence);
   const newly = syncDiscoveries();
   saveState();
@@ -2254,7 +2458,7 @@ function checkEstablished() {
   if (final.solved || final.step !== 1 || final.established.length < 2) return;
   const result = evaluateEstablished(final.established);
   final.establishedFeedback = result;
-  if (result.ok) {
+  if (result.ok && baseDiscoveriesReady()) {
     final.step = 2;
     saveState();
     render();
@@ -2268,7 +2472,9 @@ function checkEstablished() {
 function pickVersion(versionId) {
   const final = state.final;
   if (final.solved || final.step !== 2) return;
-  if (!FINAL.versions.some((version) => version.id === versionId)) return;
+  const version = FINAL.versions.find((entry) => entry.id === versionId);
+  if (!version) return;
+  if (!versionAvailable(version) && final.versionId !== versionId) return;
   if (final.versionId !== versionId) {
     final.versionId = versionId;
     final.support = [];
@@ -2282,6 +2488,13 @@ function pickVersion(versionId) {
 function checkVersion() {
   const final = state.final;
   if (final.solved || final.step !== 2 || !final.versionId) return;
+  if (!baseDiscoveriesReady() || !evaluateEstablished(final.established).ok) {
+    final.gate = true;
+    saveState();
+    render();
+    scrollTopOf('.final-body');
+    return;
+  }
   final.step = 3;
   final.support = final.support.filter((id) => hasEvidence(id)).slice(0, 4);
   final.supportFeedback = null;
