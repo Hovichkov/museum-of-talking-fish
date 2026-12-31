@@ -12,14 +12,15 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.6.0';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.0';
-import { icon, roomGlyph } from './ui-icons.js?v=0.6.0';
+} from './story.js?v=0.6.1';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.1';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.1';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
 const LEGACY_SAVE_KEYS = ['museum-fish-save-v5', 'museum-fish-save-v4', 'museum-fish-save-v3'];
 const OLD_SAVE_KEYS = ['museum-fish-save-v2', 'museum-fish-save-v1'];
+const STORAGE_FAIL_MESSAGE = 'Не удалось сохранить прогресс. Пока эта вкладка открыта, можно продолжать';
 const CORE_MATERIALS = ['death', 'news', 'museum', 'coffee', 'robots', 'izec'];
 const CLOSING_GUIDE_LINE =
   'Благодарю вас за посещение музея Говорящей рыбы. Если у вас остались вопросы, я готов продолжить экскурсию';
@@ -230,6 +231,10 @@ let state = defaultState();
 let hasSave = false;
 let ui = defaultUi();
 let toastTimer = null;
+let storageFailed = false;
+let storageNoticeShown = false;
+let storageNoticeUntil = 0;
+let pendingLegacyCleanup = false;
 
 function computeDiscoveries(source) {
   const solved = new Set(Array.isArray(source.solvedPairs) ? source.solvedPairs : []);
@@ -265,8 +270,30 @@ function mapLegacyVersionId(versionId) {
   return FINAL.versions.some((version) => version.id === versionId) ? versionId : null;
 }
 
+function normalizeFeedback(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (typeof value.ok !== 'boolean') return null;
+  if (!Array.isArray(value.items)) return null;
+  const items = [];
+  for (const item of value.items) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    items.push({
+      ...(typeof item.id === 'string' ? { id: item.id } : {}),
+      ...(typeof item.kind === 'string' ? { kind: item.kind } : {}),
+      ...(typeof item.ok === 'boolean' ? { ok: item.ok } : {}),
+      text: typeof item.text === 'string' ? item.text : '',
+      note: typeof item.note === 'string' ? item.note : ''
+    });
+  }
+  return {
+    ok: value.ok,
+    summary: typeof value.summary === 'string' ? value.summary : '',
+    items
+  };
+}
+
 function normalizeState(raw, options = {}) {
-  if (!raw || !raw.started) return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !raw.started) return null;
   const legacy = Boolean(options.legacy);
   const base = defaultState();
   base.started = true;
@@ -280,14 +307,14 @@ function normalizeState(raw, options = {}) {
     : [];
 
   base.inspected = {};
-  if (raw.inspected && typeof raw.inspected === 'object') {
+  if (raw.inspected && typeof raw.inspected === 'object' && !Array.isArray(raw.inspected)) {
     Object.keys(raw.inspected).forEach((id) => {
       if (ITEMS[id] && raw.inspected[id]) base.inspected[id] = true;
     });
   }
 
   base.asked = {};
-  if (raw.asked && typeof raw.asked === 'object') {
+  if (raw.asked && typeof raw.asked === 'object' && !Array.isArray(raw.asked)) {
     Object.keys(raw.asked).forEach((id) => {
       if (QUESTIONS[id] && raw.asked[id]) base.asked[id] = true;
     });
@@ -297,32 +324,64 @@ function normalizeState(raw, options = {}) {
     ? raw.solvedPairs.filter((key) => PAIRS.some((pair) => pair.key === key))
     : [];
 
-  const rf = raw.final && typeof raw.final === 'object' ? raw.final : {};
-  const solved = Boolean(rf.solved);
-  const rawStep = [1, 2, 3, 4].includes(rf.step) ? rf.step : 1;
-  const versionId = legacy ? mapLegacyVersionId(rf.versionId) : FINAL.versions.some((version) => version.id === rf.versionId)
-    ? rf.versionId
-    : null;
+  const rf = raw.final && typeof raw.final === 'object' && !Array.isArray(raw.final) ? raw.final : {};
+  const rawVersionId = typeof rf.versionId === 'string' ? rf.versionId : null;
+  const versionId = legacy
+    ? mapLegacyVersionId(rawVersionId)
+    : FINAL.versions.some((version) => version.id === rawVersionId)
+      ? rawVersionId
+      : null;
+  const versionKnown = Boolean(versionId);
+  const established = Array.isArray(rf.established)
+    ? Array.from(new Set(rf.established.filter(
+      (id) => typeof id === 'string' && FINAL.established.some((option) => option.id === id)
+    )))
+    : [];
+  const rawSupport = Array.isArray(rf.support)
+    ? Array.from(new Set(rf.support.filter((id) => typeof id === 'string' && base.evidence.includes(id)))).slice(0, 4)
+    : [];
+  const establishedFeedback = normalizeFeedback(rf.establishedFeedback);
+  let supportFeedback = versionKnown ? normalizeFeedback(rf.supportFeedback) : null;
+  const rawSolved = rf.solved === true;
+  const rawStep = [1, 2, 3, 4].includes(rf.step) ? rf.step : (rawSolved ? 4 : 1);
+  let solved = rawSolved && versionKnown;
+  let support = versionKnown ? rawSupport : [];
+  let step;
+
+  if (solved) {
+    step = 4;
+  } else if (!versionKnown) {
+    support = [];
+    supportFeedback = null;
+    solved = false;
+    step = rawStep >= 2 || rawSolved ? 2 : 1;
+  } else {
+    step = Math.min(Math.max(1, rawStep), 3);
+  }
+
+  const gate = !legacy && !solved && step === 3 && versionKnown && rf.gate === true;
   base.final = {
-    step: solved ? 4 : Math.min(rawStep, 3),
-    established: Array.isArray(rf.established)
-      ? rf.established.filter((id) => FINAL.established.some((option) => option.id === id))
-      : [],
-    establishedFeedback:
-      rf.establishedFeedback && typeof rf.establishedFeedback === 'object'
-        ? rf.establishedFeedback
-        : null,
-    versionId,
-    support: Array.isArray(rf.support)
-      ? Array.from(new Set(rf.support.filter((id) => base.evidence.includes(id)))).slice(0, 4)
-      : [],
-    supportFeedback:
-      rf.supportFeedback && typeof rf.supportFeedback === 'object' ? rf.supportFeedback : null,
-    gate: legacy ? false : Boolean(rf.gate) && !solved,
+    step,
+    established,
+    establishedFeedback,
+    versionId: versionKnown ? versionId : null,
+    support,
+    supportFeedback,
+    gate,
     solved
   };
 
-  base.discoveries = computeDiscoveries(base);
+  const computedDiscoveries = computeDiscoveries(base);
+  const storedDiscoveries =
+    raw.discoveries && typeof raw.discoveries === 'object' && !Array.isArray(raw.discoveries)
+      ? raw.discoveries
+      : {};
+  base.discoveries = {
+    dates: computedDiscoveries.dates || storedDiscoveries.dates === true,
+    deathLink: computedDiscoveries.deathLink || storedDiscoveries.deathLink === true,
+    historyDoubt: computedDiscoveries.historyDoubt || storedDiscoveries.historyDoubt === true,
+    powerShift: computedDiscoveries.powerShift || storedDiscoveries.powerShift === true
+  };
   base.createdAt = Number(raw.createdAt) || Date.now();
   base.updatedAt = Number(raw.updatedAt) || Date.now();
   return base;
@@ -348,7 +407,7 @@ function loadLegacyState() {
       const raw = JSON.parse(rawText);
       if (!raw || ![3, 4, 5].includes(raw.version)) continue;
       const normalized = normalizeState(raw, { legacy: raw.version < 5 });
-      if (normalized) return { state: normalized, version: raw.version };
+      if (normalized) return { state: normalized, version: raw.version, key };
     } catch (error) {
       // Пробуем следующее старое сохранение.
     }
@@ -356,16 +415,35 @@ function loadLegacyState() {
   return null;
 }
 
-function saveState() {
-  if (!state.started) return;
+function saveState(options = {}) {
+  if (!state.started) return true;
   state.gameVersion = VERSION;
   state.updatedAt = Date.now();
+  hasSave = true;
+  let saved = false;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-    hasSave = true;
+    const serialized = JSON.stringify(state);
+    localStorage.setItem(SAVE_KEY, serialized);
+    const stored = localStorage.getItem(SAVE_KEY);
+    saved = typeof stored === 'string' && stored === serialized;
   } catch (error) {
-    // Если хранилище недоступно, игра продолжает работать в памяти.
+    saved = false;
   }
+  storageFailed = !saved;
+  if (saved) {
+    if (pendingLegacyCleanup) {
+      try {
+        LEGACY_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+        OLD_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+        pendingLegacyCleanup = false;
+      } catch (error) {
+        // Старые ключи уберём при следующей успешной записи.
+      }
+    }
+  } else {
+    notifyStorageFailure({ silent: Boolean(options.silent) });
+  }
+  return saved;
 }
 
 function hasEvidence(id) {
@@ -481,19 +559,30 @@ function unreadQuestionCount() {
   return availableQuestions().filter((question) => !state.asked[question.id]).length;
 }
 
-function showToast(message) {
+function showToast(message, options = {}) {
   const toast = document.getElementById('toast');
   if (!toast) return;
   if (!message) {
     toast.classList.remove('is-visible');
     return;
   }
+  if (!options.priority && Date.now() < storageNoticeUntil && toast.textContent === STORAGE_FAIL_MESSAGE) {
+    return;
+  }
   toast.textContent = message;
   toast.classList.add('is-visible');
   clearTimeout(toastTimer);
+  const duration = options.priority ? 6000 : 3600;
+  if (options.priority) storageNoticeUntil = Date.now() + duration;
   toastTimer = setTimeout(() => {
     toast.classList.remove('is-visible');
-  }, 3600);
+  }, duration);
+}
+
+function notifyStorageFailure({ silent = false } = {}) {
+  if (storageNoticeShown) return;
+  storageNoticeShown = true;
+  if (!silent) showToast(STORAGE_FAIL_MESSAGE, { priority: true });
 }
 
 function progressKey() {
@@ -583,7 +672,7 @@ function startMarkup() {
   const saveNote = saved
     ? `<p class="start-save-note">${
         solved
-          ? 'Реконструкция сохранена · можно вернуться в музей'
+          ? `${storageFailed ? 'Реконструкция готова' : 'Реконструкция сохранена'} · можно вернуться в музей`
           : `${esc(ROOMS[state.room].name)} · материалов в блокноте: ${state.evidence.length}`
       }</p>`
     : '';
@@ -1298,10 +1387,13 @@ function finalStepsMarkup(step) {
 }
 
 function boundFeedback(result, kind) {
-  const items = result.items || [];
+  if (!result || typeof result !== 'object') return '';
+  const items = Array.isArray(result.items)
+    ? result.items.filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    : [];
   return feedbackMarkup(
-    result.ok ? 'Верно' : 'Пока не сходится',
-    result.summary || '',
+    result.ok === true ? 'Верно' : 'Пока не сходится',
+    typeof result.summary === 'string' ? result.summary : '',
     items.map((item) => {
       let label = 'Верно';
       if (kind === 'established') {
@@ -1309,11 +1401,15 @@ function boundFeedback(result, kind) {
         else if (item.kind === 'missing') label = 'Не отмечено, но подтверждено';
         else label = 'Верно';
       } else {
-        label = item.ok ? 'Поддерживает версию' : 'Не опора';
+        label = item.ok === true ? 'Поддерживает версию' : 'Не опора';
       }
-      return { label, text: item.text || '', note: item.note || '' };
+      return {
+        label,
+        text: typeof item.text === 'string' ? item.text : '',
+        note: typeof item.note === 'string' ? item.note : ''
+      };
     }),
-    result.ok
+    result.ok === true
   );
 }
 
@@ -1656,10 +1752,17 @@ function finalGateMarkup(final) {
 
 function verdictMarkup() {
   const final = state.final;
-  const version =
-    FINAL.versions.find((entry) => entry.id === final.versionId) ||
-    FINAL.versions.find((entry) => entry.id === 'version_unknown') ||
-    FINAL.versions[0];
+  const version = FINAL.versions.find((entry) => entry.id === final.versionId);
+  if (!version) {
+    return `<div class="verdict">
+      <p class="verdict-kicker">Ваша реконструкция</p>
+      <h2 class="verdict-title">Версия не выбрана</h2>
+      <p class="verdict-summary">Вернитесь к шагам реконструкции и выберите версию.</p>
+      <div class="verdict-actions">
+        <button class="btn btn-primary btn-block" data-action="verdict-return">Вернуться в музей</button>
+      </div>
+    </div>`;
+  }
   const established = FINAL.established.filter((option) => option.truth && final.established.includes(option.id));
   const facts = established.length > 0 ? established : FINAL.established.filter((option) => option.truth);
   const supportTitles = final.support
@@ -2491,27 +2594,50 @@ document.addEventListener('keydown', (event) => {
 function init() {
   let loaded = loadCurrentState();
   let migrated = false;
+  let migrationSaved = false;
   let hadObsolete = false;
   let legacyVersion = null;
   try {
-    if (!loaded) {
-      const legacy = loadLegacyState();
-      if (legacy) {
-        state = legacy.state;
-        state.version = SAVE_VERSION;
-        state.gameVersion = VERSION;
-        hasSave = true;
-        saveState();
-        loaded = state;
-        migrated = true;
-        legacyVersion = legacy.version;
+    hadObsolete = OLD_SAVE_KEYS.some((key) => Boolean(localStorage.getItem(key)));
+  } catch (error) {
+    hadObsolete = false;
+  }
+
+  if (!loaded) {
+    const legacy = loadLegacyState();
+    if (legacy) {
+      state = legacy.state;
+      state.version = SAVE_VERSION;
+      state.gameVersion = VERSION;
+      hasSave = true;
+      loaded = state;
+      migrated = true;
+      legacyVersion = legacy.version;
+      migrationSaved = saveState({ silent: true });
+      if (migrationSaved) {
+        try {
+          LEGACY_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+          OLD_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+        } catch (error) {
+          // Новое сохранение уже записано и проверено; старые ключи можно убрать позже.
+        }
+      } else {
+        pendingLegacyCleanup = true;
+      }
+    } else {
+      try {
+        OLD_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+      } catch (error) {
+        // Хранилище недоступно — продолжаем в памяти.
       }
     }
-    hadObsolete = OLD_SAVE_KEYS.some((key) => Boolean(localStorage.getItem(key)));
-    LEGACY_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
-    OLD_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
-  } catch (error) {
-    // Если хранилище недоступно, игра продолжает работать в памяти.
+  } else {
+    try {
+      LEGACY_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+      OLD_SAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+    } catch (error) {
+      // Старые ключи не критичны: актуальное сохранение уже прочитано.
+    }
   }
 
   if (loaded) {
@@ -2523,14 +2649,21 @@ function init() {
   }
   ui = defaultUi();
   if (migrated) {
-    const sourceVersion = legacyVersion === 3 ? '0.2.0' : legacyVersion === 4 ? '0.2.1–0.2.2' : '0.3.0';
-    const collectionNote = state.important.length === 0 ? ' Подборка важного пока пуста.' : '';
-    ui.notice = {
-      title: `Версия ${VERSION}`,
-      text: state.final.solved
-        ? `Прогресс сохранён. Прежняя реконструкция осталась в силе; её можно пересмотреть в блокноте.${collectionNote}`
-        : `Прогресс версии ${sourceVersion} сохранён. Расследование продолжается с того же места.${collectionNote}`
-    };
+    if (migrationSaved) {
+      const sourceVersion = legacyVersion === 3 ? '0.2.0' : legacyVersion === 4 ? '0.2.1–0.2.2' : '0.3.0';
+      const collectionNote = state.important.length === 0 ? ' Подборка важного пока пуста.' : '';
+      ui.notice = {
+        title: `Версия ${VERSION}`,
+        text: state.final.solved
+          ? `Прогресс сохранён. Прежняя реконструкция осталась в силе; её можно пересмотреть в блокноте.${collectionNote}`
+          : `Прогресс версии ${sourceVersion} сохранён. Расследование продолжается с того же места.${collectionNote}`
+      };
+    } else {
+      ui.notice = {
+        title: `Версия ${VERSION}`,
+        text: STORAGE_FAIL_MESSAGE
+      };
+    }
   } else if (!hasSave && hadObsolete) {
     ui.notice = {
       title: `Сюжетное обновление ${VERSION}`,
