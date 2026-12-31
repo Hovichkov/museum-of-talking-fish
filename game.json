@@ -1,6 +1,6 @@
 {
   "name": "В музее говорящей рыбы",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "entry": "index.html",
   "engine": "vanilla es modules",
   "orientation": "portrait"

@@ -3288,3 +3288,105 @@ button:focus-visible {
     font-size: 13px;
   }
 }
+
+
+/* ------------------------------------------------------------------ */
+/* Версия 0.5.0: художественное завершение у аквариума                 */
+/* ------------------------------------------------------------------ */
+
+.aquarium-scene {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: calc(100% - 24px);
+  margin: 10px auto 2px;
+}
+
+.aquarium-copy {
+  padding: 12px 13px 13px;
+  border: 1px solid rgba(214, 171, 102, 0.22);
+  border-radius: 18px;
+  background: linear-gradient(140deg, rgba(16, 48, 58, 0.92), rgba(7, 26, 35, 0.94));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+}
+
+.aquarium-kicker {
+  margin-bottom: 6px;
+  color: var(--brass);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.aquarium-prose {
+  color: #e8e2d4;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.58;
+}
+
+.aquarium-fragment-area {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.aquarium-reread {
+  width: 100%;
+  justify-content: center;
+}
+
+.aquarium-fragment {
+  padding: 13px 14px;
+  border: 1px solid rgba(143, 210, 199, 0.3);
+  border-left: 3px solid var(--glass);
+  border-radius: 4px 16px 16px 4px;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(72, 150, 146, 0.16), transparent 55%),
+    rgba(4, 20, 27, 0.72);
+  animation: fadeIn 0.25s ease both;
+}
+
+.aquarium-fragment-kicker {
+  margin-bottom: 8px;
+  color: var(--glass);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.aquarium-fragment-text {
+  color: #e8f0e6;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.62;
+}
+
+.aquarium-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 13px 12px 11px;
+  border: 1px solid rgba(214, 171, 102, 0.22);
+  border-radius: 18px;
+  background: linear-gradient(140deg, rgba(16, 48, 58, 0.92), rgba(7, 26, 35, 0.94));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+}
+
+.aquarium-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+@media (max-width: 360px) {
+  .aquarium-prose,
+  .aquarium-fragment-text {
+    font-size: 15px;
+  }
+}

@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.4.0';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.4.0';
-import { icon, roomGlyph } from './ui-icons.js?v=0.4.0';
+} from './story.js?v=0.5.0';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.5.0';
+import { icon, roomGlyph } from './ui-icons.js?v=0.5.0';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -23,6 +23,10 @@ const OLD_SAVE_KEYS = ['museum-fish-save-v2', 'museum-fish-save-v1'];
 const CORE_MATERIALS = ['death', 'news', 'museum', 'coffee', 'robots', 'izec'];
 const CLOSING_GUIDE_LINE =
   'Благодарю вас за посещение музея Говорящей рыбы. Если у вас остались вопросы, я готов продолжить экскурсию';
+const AQUARIUM_SCENE_PROSE =
+  'Аквариум в кабинете пуст. Свет ложится на стекло и пустое дно; в задней стенке приоткрыта створка тоннеля. На табличке — имя Джиби; рядом — записи, стенды и документ. В комнате ни звука. У стекла нет ни тени, ни движения.';
+const DIBI_FRAGMENT =
+  'Jibi одиноко. Jibi хочет домой. [Но] Jibi не может оставить Professor_ страдать';
 
 const KIND_LABELS = {
   exam: 'Осмотр и экспертиза',
@@ -210,6 +214,8 @@ function defaultUi() {
     evidenceFilter: 'all',
     notebookScroll: 0,
     markHint: true,
+    aquariumScene: false,
+    aquariumReread: false,
     finalSupportAll: false,
     selected: [],
     pairResult: null,
@@ -643,6 +649,34 @@ function roomItemsMarkup(room) {
   </section>`;
 }
 
+function aquariumSceneMarkup() {
+  const reread = Boolean(ui.aquariumReread);
+  return `<section class="aquarium-scene" aria-label="Кабинет · у пустого аквариума">
+    <div class="aquarium-copy">
+      <p class="aquarium-kicker">Кабинет · пустой аквариум</p>
+      <p class="aquarium-prose">${esc(AQUARIUM_SCENE_PROSE)}</p>
+    </div>
+    <div class="aquarium-fragment-area">
+      <button class="btn btn-secondary btn-small btn-block aquarium-reread" data-action="aquarium-reread" aria-expanded="${reread}">${reread ? 'Скрыть фрагмент' : 'Перечитать фрагмент'}</button>
+      ${reread ? `<div class="aquarium-fragment" role="note">
+        <p class="aquarium-fragment-kicker">Документ, приписываемый Джиби · фрагмент</p>
+        <p class="aquarium-fragment-text">${esc(DIBI_FRAGMENT)}</p>
+      </div>` : ''}
+    </div>
+    <div class="aquarium-guide" aria-label="Комментарий экскурсовода">
+      ${robotAvatar(40)}
+      <div class="guide-main">
+        <p class="guide-name">iZec 2 · экскурсовод</p>
+        <p class="guide-text">${esc(CLOSING_GUIDE_LINE)}</p>
+      </div>
+    </div>
+    <div class="aquarium-nav">
+      <button class="btn btn-primary btn-block" data-action="aquarium-continue">Продолжить осмотр музея</button>
+      <button class="btn btn-secondary btn-block" data-action="aquarium-reconstruction">Вернуться к реконструкции</button>
+    </div>
+  </section>`;
+}
+
 function gameMarkup() {
   const room = ROOMS[state.room] || ROOMS.hall;
   const roomNumber = ROOM_ORDER.indexOf(room.id) + 1;
@@ -658,9 +692,21 @@ function gameMarkup() {
   const markers = room.items
     .map((id, index) => roomMarkerMarkup(ITEMS[id], index + 1))
     .join('');
+  const aquariumScene = room.id === 'office' && Boolean(ui.aquariumScene);
 
   const guideText =
     state.final.solved && room.id === 'hall' ? CLOSING_GUIDE_LINE : room.intro;
+
+  const roomBody = aquariumScene
+    ? aquariumSceneMarkup()
+    : `${roomItemsMarkup(room)}
+      <section class="guide-card" aria-label="Комментарий экскурсовода">
+        ${robotAvatar(46)}
+        <div class="guide-main">
+          <p class="guide-name">iZec 2 · экскурсовод</p>
+          <p class="guide-text">${esc(guideText)}</p>
+        </div>
+      </section>`;
 
   return `<div class="game">
     <header class="topbar">
@@ -675,7 +721,7 @@ function gameMarkup() {
       <section class="room-art-wrap" aria-label="${esc(room.name)}: ${esc(room.subtitle)}">
         <div class="room-art-frame">
           ${roomArt(room.id)}
-          <div class="hotspots">${markers}</div>
+          ${aquariumScene ? '' : `<div class="hotspots">${markers}</div>`}
         </div>
         <div class="art-caption">
           <span class="art-caption-index">Комната ${roomNumber} из ${ROOM_ORDER.length}</span>
@@ -683,15 +729,7 @@ function gameMarkup() {
         </div>
       </section>
 
-      ${roomItemsMarkup(room)}
-
-      <section class="guide-card" aria-label="Комментарий экскурсовода">
-        ${robotAvatar(46)}
-        <div class="guide-main">
-          <p class="guide-name">iZec 2 · экскурсовод</p>
-          <p class="guide-text">${esc(guideText)}</p>
-        </div>
-      </section>
+      ${roomBody}
     </main>
 
     <nav class="bottom-nav" aria-label="Основные действия">
@@ -1648,8 +1686,9 @@ function verdictMarkup() {
       <ul class="verdict-list">${facts.map((option) => `<li>${esc(option.text)}</li>`).join('')}</ul>
     </details>
     <div class="verdict-actions">
-      <button class="btn btn-primary btn-block" data-action="verdict-return">Вернуться в музей</button>
-      <button class="btn btn-secondary btn-block" data-action="final-revise">Пересмотреть реконструкцию</button>
+      <button class="btn btn-primary btn-block" data-action="aquarium-start">Вернуться к аквариуму</button>
+      <button class="btn btn-secondary btn-block" data-action="verdict-return">Вернуться в музей</button>
+      <button class="btn btn-ghost btn-block" data-action="final-revise">Пересмотреть реконструкцию</button>
     </div>
   </div>`;
 }
@@ -2072,6 +2111,8 @@ function handleAction(action, element) {
       ui.selected = [];
       ui.pairResult = null;
       ui.notebookTab = 'evidence';
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
       ui.notice = null;
       render();
       return;
@@ -2091,6 +2132,8 @@ function handleAction(action, element) {
       state.room = data.room;
       ui.sheet = null;
       ui.confirm = null;
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
       ui.pairResult = null;
       ui.selected = [];
       saveState();
@@ -2111,6 +2154,8 @@ function handleAction(action, element) {
       });
       ui.sheet = { type: 'item', itemId: evidence.itemId, evResults };
       ui.confirm = null;
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
       saveState();
       render();
       scrollTopOf('.sheet-body');
@@ -2238,6 +2283,8 @@ function handleAction(action, element) {
       if (!draftReady() && !state.final.solved) return;
       ui.sheet = { type: 'final' };
       ui.confirm = null;
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
       ui.pairResult = null;
       saveState();
       render();
@@ -2282,6 +2329,8 @@ function handleAction(action, element) {
       state.final.establishedFeedback = null;
       state.final.supportFeedback = null;
       ui.finalSupportAll = false;
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
       saveState();
       render();
       scrollTopOf('.final-body');
@@ -2331,10 +2380,52 @@ function handleAction(action, element) {
       return;
     }
 
+    case 'aquarium-start':
+      if (!state.final.solved) return;
+      state.room = 'office';
+      ui.aquariumScene = true;
+      ui.aquariumReread = false;
+      ui.sheet = null;
+      ui.confirm = null;
+      ui.pairResult = null;
+      saveState();
+      render();
+      return;
+
+    case 'aquarium-reread': {
+      if (state.room !== 'office' || !ui.aquariumScene) return;
+      const roomView = document.getElementById('room-view');
+      const previousTop = roomView ? roomView.scrollTop : 0;
+      ui.aquariumReread = !ui.aquariumReread;
+      render();
+      const nextView = document.getElementById('room-view');
+      if (nextView) nextView.scrollTop = previousTop;
+      return;
+    }
+
+    case 'aquarium-continue':
+      if (!ui.aquariumScene) return;
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
+      render();
+      return;
+
+    case 'aquarium-reconstruction':
+      if (!state.final.solved) return;
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
+      ui.sheet = { type: 'final' };
+      ui.confirm = null;
+      render();
+      scrollTopOf('.final-body');
+      return;
+
     case 'verdict-return':
       state.room = 'hall';
       ui.sheet = null;
       ui.confirm = null;
+      ui.aquariumScene = false;
+      ui.aquariumReread = false;
       saveState();
       render();
       return;
