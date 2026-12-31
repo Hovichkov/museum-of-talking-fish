@@ -12,9 +12,9 @@ import {
   QUESTIONS,
   QUESTION_ORDER,
   FINAL
-} from './story.js?v=0.6.5';
-import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.5';
-import { icon, roomGlyph } from './ui-icons.js?v=0.6.5';
+} from './story.js?v=0.6.6';
+import { coverArt, roomArt, robotAvatar } from './illustrations.js?v=0.6.6';
+import { icon, roomGlyph } from './ui-icons.js?v=0.6.6';
 
 const SAVE_KEY = 'museum-fish-save-v6';
 const SAVE_VERSION = 6;
@@ -36,89 +36,63 @@ const KIND_LABELS = {
   answer: 'Показание iZec 2'
 };
 
-const DIRECT_POOL = [
-  'robots',
-  'izec',
-  'manager',
-  'cook',
-  'coffee',
-  'butler',
-  'equipment',
-  'computer_access',
-  'death',
-  'news',
-  'jibi_final'
+const VERSION_DISPLAY_ORDER = [
+  'version_dzhbi',
+  'version_robot_help',
+  'version_unknown',
+  'version_izec',
+  'version_izec_history'
 ];
 
 const SUPPORT_RULES = {
   version_izec: {
     min: 3,
     max: 4,
-    pool: DIRECT_POOL,
-    require: [],
-    groups: [
-      {
-        ids: ['robots', 'izec', 'manager', 'cook'],
-        minCount: 1,
-        message: 'Для версии с iZec 2 нужен хотя бы один материал о мотиве: интервью о роботах, старая программа, распорядитель дома или отключённый повар.'
-      },
-      {
-        ids: ['coffee', 'butler', 'equipment', 'computer_access'],
-        minCount: 1,
-        message: 'Нужен хотя бы один материал о доступе: кофе, дворецкий, аппаратура или доступ к компьютеру.'
-      },
-      {
-        ids: ['coffee', 'death', 'news', 'equipment', 'computer_access', 'jibi_final'],
-        minCount: 1,
-        message: 'Нужен хотя бы один материал об обстоятельствах: кофе, смерть, газета, аппаратура, доступ к компьютеру или документ.'
-      }
+    pool: [
+      'robots',
+      'izec',
+      'manager',
+      'cook',
+      'coffee',
+      'butler',
+      'equipment',
+      'computer_access',
+      'death',
+      'news',
+      'jibi_final'
     ],
     okSummary:
-      'Каждый выбранный материал поддерживает версию: есть мотив, доступ и обстоятельства. Вывод об убийце не зависит от доверия к документу, приписываемому Джиби; способ отравления остаётся реконструкцией.'
+      'Каждый выбранный материал поддерживает версию: есть отдельные аргументы о доступе, личном интересе и обстоятельствах смерти или дополнительном мотиве. Точный способ отравления остаётся реконструкцией.'
   },
   version_izec_history: {
     min: 3,
     max: 4,
-    pool: [...DIRECT_POOL, 'gaps'],
-    require: [],
-    groups: [
-      {
-        ids: ['robots', 'izec', 'manager', 'cook'],
-        minCount: 1,
-        message: 'Для версии с iZec 2 нужен хотя бы один материал о мотиве: интервью о роботах, старая программа, распорядитель дома или отключённый повар.'
-      },
-      {
-        ids: ['coffee', 'butler', 'equipment', 'computer_access'],
-        minCount: 1,
-        message: 'Нужен хотя бы один материал о доступе: кофе, дворецкий, аппаратура или доступ к компьютеру.'
-      },
-      {
-        ids: ['coffee', 'death', 'news', 'equipment', 'computer_access', 'jibi_final'],
-        minCount: 1,
-        message: 'Нужен хотя бы один материал об обстоятельствах: кофе, смерть, газета, аппаратура, доступ к компьютеру или документ.'
-      },
-      {
-        ids: ['computer_access', 'jibi_final', 'gaps'],
-        minCount: 1,
-        message: 'Для полной версии нужен хотя бы один материал об истории: доступ к компьютеру, документ, приписываемый Джиби, или пропуски в нём.'
-      }
+    pool: [
+      'robots',
+      'izec',
+      'manager',
+      'cook',
+      'coffee',
+      'butler',
+      'equipment',
+      'computer_access',
+      'death',
+      'news',
+      'jibi_final',
+      'gaps'
     ],
     okSummary:
-      'Каждый выбранный материал поддерживает версию: мотив, доступ, обстоятельства и работа с историей. Вмешательство в документ показано как доступ и правка, а не как доказанное полное авторство.'
+      'Каждый выбранный материал поддерживает версию: есть отдельные аргументы о доступе, возможном мотиве и основаниях подозревать вмешательство в историю Джиби. Конкретная правка документа не доказана.'
   },
   version_robot_help: {
     min: 3,
     max: 4,
-    pool: ['jibi_final', 'robots', 'izec', 'equipment'],
+    pool: ['jibi_final', 'jibi_dreams', 'robots', 'izec', 'equipment'],
     require: ['jibi_final'],
     requireMessage: 'Без документа, приписываемого Джиби, версия о помощи рыбе не опирается на её решение.',
-    groups: [
-      {
-        ids: ['robots', 'izec', 'equipment'],
-        minCount: 2,
-        message: 'Для версии с участием робота нужны документ, приписываемый Джиби, и ещё два материала о роботе, его роли или аппаратуре.'
-      }
-    ],
+    group: { ids: ['jibi_dreams', 'robots', 'izec', 'equipment'], minCount: 2 },
+    groupMessage:
+      'Для версии с участием робота нужны документ, приписываемый Джиби, и ещё два материала о её отношении к роботу, роли робота или аппаратуре.',
     okSummary: 'Каждый выбранный материал поддерживает версию, и она не выдаёт предположение за доказанный факт.'
   },
   version_dzhbi: {
@@ -127,29 +101,28 @@ const SUPPORT_RULES = {
     pool: ['jibi_final', 'passage', 'tox', 'death'],
     require: ['jibi_final'],
     requireMessage: 'Без документа, приписываемого Джиби, версия не опирается на приписанное ей решение.',
-    groups: [
-      {
-        ids: ['passage', 'tox'],
-        minCount: 1,
-        message: 'Для этой версии нужны документ, приписываемый Джиби, и хотя бы один материал о возможном пути: тоннель в океан или яд не из домашних аквариумов.'
-      }
-    ],
+    group: { ids: ['passage', 'tox'], minCount: 1 },
+    groupMessage:
+      'Для этой версии нужны документ, приписываемый Джиби, и хотя бы один материал о возможном пути: тоннель в океан или яд не из домашних аквариумов.',
     okSummary: 'Каждый выбранный материал поддерживает версию, и она не выдаёт предположение за доказанный факт.'
   },
   version_unknown: {
     min: 2,
     max: 4,
-    pool: ['jibi_final', 'passage', 'tox', 'sleeves', 'equipment', 'izec', 'robots'],
-    require: ['jibi_final'],
-    requireMessage: 'Без документа, приписываемого Джиби, в версии не остаётся решения, которое она объясняет.',
-    groups: [
-      {
-        ids: ['passage', 'tox', 'sleeves', 'equipment', 'izec', 'robots'],
-        minCount: 1,
-        message: 'Для этой версии нужен хотя бы один материал, который оставляет способ или исполнителя неопределённым: тоннель, яд, солёная вода, аппаратура или роль робота.'
-      }
+    pool: [
+      'jibi_final',
+      'passage',
+      'tox',
+      'sleeves',
+      'equipment',
+      'izec',
+      'robots',
+      'gaps',
+      'computer_access',
+      'death'
     ],
-    okSummary: 'Каждый выбранный материал поддерживает версию, и она не выдаёт предположение за доказанный факт.'
+    okSummary:
+      'Каждый выбранный материал оставляет способ или исполнителя неопределёнными; версия не выдаёт предположение за доказанный факт.'
   }
 };
 
@@ -167,6 +140,31 @@ function versionAvailable(version) {
   if (!version) return false;
   if (!Array.isArray(version.requires) || version.requires.length === 0) return true;
   return version.requires.every((id) => hasEvidence(id));
+}
+
+function versionPresentation(version) {
+  if (!version) return null;
+  if (version.id === 'version_unknown' && !hasEvidence('jibi_final')) {
+    return {
+      ...version,
+      text: version.textWithoutDocument || version.text,
+      summary: version.summaryWithoutDocument || version.summary,
+      gap: version.gapWithoutDocument || version.gap
+    };
+  }
+  return version;
+}
+
+function orderedFinalVersions() {
+  const ordered = [];
+  VERSION_DISPLAY_ORDER.forEach((id) => {
+    const version = FINAL.versions.find((entry) => entry.id === id);
+    if (version) ordered.push(version);
+  });
+  FINAL.versions.forEach((version) => {
+    if (!VERSION_DISPLAY_ORDER.includes(version.id)) ordered.push(version);
+  });
+  return ordered;
 }
 
 const DOCUMENT_ITEM_IDS = ['hall_news', 'office_doc'];
@@ -290,14 +288,33 @@ let storageNoticeShown = false;
 let storageNoticeUntil = 0;
 let pendingLegacyCleanup = false;
 
+function pairLogicalKey(pair) {
+  return pair ? pair.logicalKey || pair.key : '';
+}
+
+function canonicalPairKey(key) {
+  const pair = PAIRS.find((entry) => entry.key === key || pairLogicalKey(entry) === key);
+  return pair ? pairLogicalKey(pair) : '';
+}
+
+function canonicalSolvedPairs(list) {
+  const keys = [];
+  (Array.isArray(list) ? list : []).forEach((key) => {
+    const canonical = canonicalPairKey(key);
+    if (canonical && !keys.includes(canonical)) keys.push(canonical);
+  });
+  return keys;
+}
+
 function computeDiscoveries(source) {
-  const solved = new Set(Array.isArray(source.solvedPairs) ? source.solvedPairs : []);
+  const solved = new Set(canonicalSolvedPairs(source.solvedPairs));
   const asked = source.asked && typeof source.asked === 'object' ? source.asked : {};
   return {
     dates: solved.has('time-gap') && Boolean(asked.q_date),
     deathLink:
       (solved.has('salt-water') && Boolean(asked.q_sleeves)) ||
       solved.has('ocean-poison') ||
+      solved.has('coffee-death') ||
       (solved.has('who-broke') && Boolean(asked.q_equipment)),
     historyDoubt:
       (solved.has('access-document') && Boolean(asked.q_textprep)) ||
@@ -376,9 +393,7 @@ function normalizeState(raw, options = {}) {
     });
   }
 
-  base.solvedPairs = Array.isArray(raw.solvedPairs)
-    ? raw.solvedPairs.filter((key) => PAIRS.some((pair) => pair.key === key))
-    : [];
+  base.solvedPairs = canonicalSolvedPairs(raw.solvedPairs);
 
   const rf = raw.final && typeof raw.final === 'object' && !Array.isArray(raw.final) ? raw.final : {};
   const rawVersionId = typeof rf.versionId === 'string' ? rf.versionId : null;
@@ -658,7 +673,7 @@ function discoveryToast(newly) {
     case 'dates':
       return 'Открытие: даты исчезновения Джиби сверены, и iZec 2 объяснил сообщение газеты.';
     case 'deathLink':
-      return 'Открытие: обстоятельства смерти связываются с возможным путём яда или ролью iZec 2.';
+      return 'Открытие: обстоятельства смерти связываются с возможным путём яда, кофе или ролью iZec 2.';
     case 'historyDoubt':
       return 'Открытие: документ, приписываемый Джиби, не независим от iZec 2 — доступ и пропуски позволяют спросить о правке.';
     case 'powerShift':
@@ -672,7 +687,7 @@ function isQuestionUnlocked(question) {
   const requires = question.requires || {};
   if (requires.always) return true;
   if (requires.evidence) return hasEvidence(requires.evidence);
-  if (requires.pair) return state.solvedPairs.includes(requires.pair);
+  if (requires.pair) return state.solvedPairs.includes(canonicalPairKey(requires.pair));
   return false;
 }
 
@@ -1342,7 +1357,14 @@ function hintMarkup() {
 }
 
 function observationsMarkup() {
-  const solved = PAIRS.filter((pair) => state.solvedPairs.includes(pair.key));
+  const seen = new Set();
+  const solved = [];
+  PAIRS.forEach((pair) => {
+    const key = pairLogicalKey(pair);
+    if (!state.solvedPairs.includes(key) || seen.has(key)) return;
+    seen.add(key);
+    solved.push(pair);
+  });
   if (solved.length === 0) {
     return '<div class="nb-empty">Выводов пока нет. Сопоставьте два материала в первой вкладке — наблюдение сохранится здесь.</div>';
   }
@@ -1621,50 +1643,124 @@ function evaluateEstablished(selectedIds, context = state) {
   return { ok: false, summary: summary.join(' '), items };
 }
 
+function supportRoleDefinitions(versionId) {
+  const powerShift = Boolean(state.discoveries && state.discoveries.powerShift);
+  if (versionId === 'version_izec') {
+    const circumstances = ['death', 'robots', 'manager'];
+    if (powerShift) circumstances.push('cook');
+    return [
+      { key: 'access', missingLabel: 'возможного доступа к профессору', ids: ['coffee', 'butler'] },
+      { key: 'motive', missingLabel: 'возможного личного интереса', ids: ['robots', 'manager'] },
+      {
+        key: 'circumstances',
+        missingLabel: 'обстоятельств смерти или дополнительного свидетельства о мотиве',
+        ids: circumstances
+      }
+    ];
+  }
+  if (versionId === 'version_izec_history') {
+    const motive = ['robots', 'manager'];
+    if (powerShift) motive.push('cook');
+    return [
+      { key: 'access', missingLabel: 'возможного доступа к профессору', ids: ['coffee', 'butler'] },
+      { key: 'motive', missingLabel: 'возможного мотива', ids: motive },
+      {
+        key: 'history',
+        missingLabel: 'оснований подозревать вмешательство в историю Джиби',
+        ids: ['computer_access', 'jibi_final', 'gaps']
+      }
+    ];
+  }
+  return [];
+}
+
+function rolesCanBeAssigned(selectedSet, roles) {
+  const candidates = roles.map((role) => role.ids.filter((id) => selectedSet.has(id)));
+  if (candidates.some((list) => list.length === 0)) return false;
+  const order = roles
+    .map((role, index) => ({ index, list: candidates[index] }))
+    .sort((a, b) => a.list.length - b.list.length);
+  const used = new Set();
+  function assign(position) {
+    if (position === order.length) return true;
+    for (const id of order[position].list) {
+      if (used.has(id)) continue;
+      used.add(id);
+      if (assign(position + 1)) return true;
+      used.delete(id);
+    }
+    return false;
+  }
+  return assign(0);
+}
+
 function evaluateSupport(versionId, selectedIds) {
   const version = FINAL.versions.find((entry) => entry.id === versionId);
   const rule = SUPPORT_RULES[versionId];
   if (!version || !rule) {
     return { ok: false, summary: 'Версия не выбрана.', items: [] };
   }
-  const supports = new Set(version.supports);
+  const pool = new Set(rule.pool || version.supports || []);
   const selectedSet = new Set(selectedIds);
   const count = selectedIds.length;
+  const powerShift = Boolean(state.discoveries && state.discoveries.powerShift);
   const items = selectedIds.map((id) => {
     const evidence = EVIDENCE[id];
-    const ok = supports.has(id);
-    const note = ok
+    const ok = pool.has(id);
+    let note = ok
       ? version.supportNotes[id] || 'Поддерживает выбранную версию.'
       : evidence
         ? `${evidence.finalNote} Этот материал помогает понять обстановку, но не входит в опору выбранной версии.`
         : 'Материал не относится к опоре выбранной версии.';
+    if (
+      ok &&
+      id === 'cook' &&
+      !powerShift &&
+      (versionId === 'version_izec' || versionId === 'version_izec_history')
+    ) {
+      note += ' Как отдельное звено учитывается после открытия смены власти в доме.';
+    }
     return { id, ok, text: evidence ? evidence.title : 'Материал', note };
   });
-  const allSupported = items.every((item) => item.ok);
+  const allInPool = selectedIds.every((id) => pool.has(id));
   const countOk = count >= rule.min && count <= rule.max;
   const missingRequired = (rule.require || []).filter((id) => !selectedSet.has(id));
-  const groupsOk = rule.groups.every((group) => {
-    const picked = group.ids.filter((id) => selectedSet.has(id)).length;
-    return picked >= group.minCount;
-  });
-  const ok = allSupported && countOk && missingRequired.length === 0 && groupsOk;
+  const roles = supportRoleDefinitions(versionId);
+  const matched = roles.length === 0 ? true : rolesCanBeAssigned(selectedSet, roles);
+  const roleMissing = roles.filter((role) => !role.ids.some((id) => selectedSet.has(id)));
+  const groupOk = rule.group
+    ? rule.group.ids.filter((id) => selectedSet.has(id)).length >= rule.group.minCount
+    : true;
+  const ok = count > 0 && allInPool && countOk && missingRequired.length === 0 && matched && groupOk;
 
   let summary = '';
   if (ok) {
     summary = rule.okSummary;
-  } else if (!allSupported) {
-    summary = 'Не все выбранные материалы работают на эту версию. Проверьте пометки ниже: материалы, не входящие в опору, можно заменить.';
-  } else if (!countOk) {
-    summary = count < rule.min
-      ? `Для этой версии нужно не меньше ${rule.min} материалов: выберите ещё ${rule.min - count}.`
-      : `Для этой версии можно выбрать не больше ${rule.max} материалов: снимите лишние.`;
-  } else if (missingRequired.length > 0) {
-    summary = rule.requireMessage || 'В опоре не хватает обязательного материала.';
   } else {
-    const failed = rule.groups.find(
-      (group) => group.ids.filter((id) => selectedSet.has(id)).length < group.minCount
-    );
-    summary = failed ? failed.message : 'Не хватает материала для опоры выбранной версии.';
+    const parts = [];
+    if (!allInPool) parts.push('Среди выбранных материалов есть не относящиеся к этой версии.');
+    if (count < rule.min) parts.push(`Для этой версии нужно не меньше ${rule.min} материалов.`);
+    else if (count > rule.max) parts.push(`Для этой версии можно выбрать не больше ${rule.max} материалов.`);
+    if (missingRequired.length > 0) {
+      parts.push(rule.requireMessage || 'В опоре не хватает обязательного материала.');
+    }
+    if (!matched) {
+      if (roleMissing.length > 0) {
+        parts.push(`Не хватает отдельного аргумента: ${roleMissing.map((role) => role.missingLabel).join(', ')}.`);
+      } else {
+        parts.push('Три звена должны опираться на разные материалы: одна карточка не может закрывать несколько звеньев.');
+      }
+      if (
+        !powerShift &&
+        selectedSet.has('cook') &&
+        (versionId === 'version_izec' || versionId === 'version_izec_history')
+      ) {
+        parts.push('Материал о поваре учитывается как отдельное звено после открытия смены власти в доме.');
+      }
+    }
+    if (!groupOk) parts.push(rule.groupMessage || 'Не хватает материала для опоры выбранной версии.');
+    if (parts.length === 0) parts.push('Опора версии пока недостаточна.');
+    summary = parts.join(' ');
   }
   return { ok, summary, items };
 }
@@ -1709,16 +1805,17 @@ function finalEstablishedMarkup(final) {
 }
 
 function finalVersionMarkup(final) {
-  const versions = FINAL.versions.filter(
+  const versions = orderedFinalVersions().filter(
     (version) => versionAvailable(version) || final.versionId === version.id
   );
   const cards = versions
     .map((version) => {
+      const shown = versionPresentation(version);
       const picked = final.versionId === version.id;
       return `<button class="choice-card version-card ${picked ? 'is-picked' : ''}" data-action="pick-version" data-version="${version.id}" aria-pressed="${picked}">
         <span class="choice-num">${picked ? icon('check', 15, 2.4) : ''}</span>
-        <span class="version-title">${esc(version.title)}</span>
-        <span class="version-text">${esc(version.text)}</span>
+        <span class="version-title">${esc(shown.title)}</span>
+        <span class="version-text">${esc(shown.text)}</span>
       </button>`;
     })
     .join('');
@@ -1737,7 +1834,7 @@ function finalVersionMarkup(final) {
 }
 
 function finalSupportMarkup(final) {
-  const version = FINAL.versions.find((entry) => entry.id === final.versionId);
+  const version = versionPresentation(FINAL.versions.find((entry) => entry.id === final.versionId));
   const limits = supportLimits(final.versionId);
   const importantIds = state.evidence.filter((id) => state.important.includes(id));
   const hasImportant = importantIds.length > 0;
@@ -1885,7 +1982,7 @@ function missingGates() {
       missing.push({
         id: 'deathLink',
         direction: 'Осталось уточнить у iZec 2 обстоятельства, связанные с аппаратурой.',
-        hint: 'Вопрос уже открыт после сопоставления материалов об аппаратуре и роли iZec 2.',
+        hint: 'Вопрос уже открыт после сопоставления аппаратуры с ролью дворецкого или старой программой iZec 2.',
         specific: 'Спросите iZec 2, что ему известно об уничтожении аппаратуры.',
         action: 'gate-ask',
         question: 'q_equipment',
@@ -1896,7 +1993,7 @@ function missingGates() {
         id: 'deathLink',
         direction: 'Осталось проверить обстоятельства смерти профессора.',
         hint: 'Посмотрите, как обстоятельства смерти связаны с возможным путём яда или участником событий.',
-        specific: 'Сопоставьте яд с проходом в океан, солёную воду — с проходом или уничтоженную аппаратуру — с ролью iZec 2 в доме. Достаточно одной связи.',
+        specific: 'Сопоставьте яд с проходом в океан, кофе — с обстоятельствами смерти, солёную воду — с проходом или уничтоженную аппаратуру — с ролью дворецкого или старой программой iZec 2 в доме. Достаточно одной связи.',
         action: 'gate-notebook',
         button: 'К материалам'
       });
@@ -2080,7 +2177,7 @@ function finalGateMarkup(final) {
 
 function verdictMarkup() {
   const final = state.final;
-  const version = FINAL.versions.find((entry) => entry.id === final.versionId);
+  const version = versionPresentation(FINAL.versions.find((entry) => entry.id === final.versionId));
   if (!version) {
     return `<div class="verdict">
       <p class="verdict-kicker">Ваша реконструкция</p>
@@ -2369,8 +2466,9 @@ function compareSelected() {
     return;
   }
 
-  const alreadySolved = state.solvedPairs.includes(pair.key);
-  if (!alreadySolved) state.solvedPairs.push(pair.key);
+  const logicalKey = pairLogicalKey(pair);
+  const alreadySolved = state.solvedPairs.includes(logicalKey);
+  if (!alreadySolved) state.solvedPairs.push(logicalKey);
   const newly = syncDiscoveries();
   saveState();
   ui.pairResult = {
